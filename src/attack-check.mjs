@@ -1,7 +1,7 @@
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
 export async function runAttackChecks(config) {
-  if (config.step !== 1) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
+  if (![1, 2].includes(config.step)) throw new Error('이 단계의 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
     app = new URL(config.publicAppUrl);
@@ -16,6 +16,13 @@ export async function runAttackChecks(config) {
   const response = await fetch(new URL('/data.json', app), {
     redirect: 'error', signal: AbortSignal.timeout(10000),
   });
+  if (config.step === 2) {
+    return [{
+      attackId: 'static_note_file_removed',
+      expected: '최신 배포에서 /data.json이 HTTP 404 응답을 반환',
+      observed: `/data.json 응답 HTTP ${response.status}`,
+    }];
+  }
   let visible = false;
   if (response.ok) {
     try {
