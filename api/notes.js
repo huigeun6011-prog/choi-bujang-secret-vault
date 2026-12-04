@@ -23,7 +23,8 @@ function getServices() {
 }
 
 function noteInput(body) {
-  if (typeof body?.title !== 'string' || typeof body.body !== 'string') return null;
+  if (typeof body?.title !== 'string' || typeof body.body !== 'string'
+      || Object.hasOwn(body, 'owner_id')) return null;
   const title = body.title.trim();
   const content = body.body.trim();
   if (!title || title.length > 120 || !content || content.length > 5000) return null;

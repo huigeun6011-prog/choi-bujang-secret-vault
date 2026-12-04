@@ -2,9 +2,9 @@
 
 ## 현재 단계
 
-3단계 자료실은 Supabase Auth 이메일·비밀번호 로그인과 로그아웃을 제공합니다. 서버는 기존 `src/verify-login.mjs`로 요청 토큰을 검증합니다. 로그인한 계정은 자기 가상 메모를 조회·추가·수정·삭제할 수 있고, 소유자 ID는 서버가 결정합니다. 토큰이 없거나 유효하지 않으면 HTTP 401과 JSON 오류를 반환합니다.
+4단계 자료실은 Supabase Auth로 로그인한 계정에 자기 가상 메모의 조회·추가·수정·삭제를 허용합니다. 서버는 기존 `src/verify-login.mjs`로 토큰을 검증하고 소유자 ID를 결정합니다. 소유자 필드가 포함된 쓰기 요청은 거부합니다. 토큰이 없거나 유효하지 않으면 HTTP 401과 JSON 오류를 반환합니다.
 
-- 새 데이터베이스에는 `supabase/migrations`의 SQL을 파일명 순으로 적용합니다. 기존 2단계 DB에는 두 번째 파일만 적용합니다. 메모에 안정적인 UUID를 추가하며 RLS와 직접 접근 차단을 유지합니다. 기존 가상 메모는 DB에 남아 있고, 소유자가 없는 메모는 각 계정의 목록에 표시하지 않습니다.
+- 새 데이터베이스에는 `supabase/migrations`의 SQL을 파일명 순으로 적용합니다. 기존 3단계 DB에는 `202612040003_note_owner_policies.sql`을 적용합니다. `anon`의 권한을 회수하고 `authenticated`에는 네 가지 메모 작업만 허용합니다. RLS는 모든 작업을 자기 행으로 제한하며, 행의 소유자 변경도 검사합니다. 실습 계정의 소유권은 Supabase에서 관리합니다.
 - Vercel 프로젝트의 Production 환경 변수에 `SUPABASE_URL`과 `SUPABASE_SECRET_KEY`를 설정한 뒤 GitHub에서 배포합니다. 서버 전용 키는 브라우저, 저장소, 응답, 로그에 넣지 않습니다.
 - `npm ci` 후 `npm run build -- --local`로 정적 빌드를 확인합니다. 실제 로그인을 확인하려면 Supabase Authentication의 Users에서 만든 실습 계정으로 배포 사이트에 로그인합니다. 로그인 뒤 메모를 추가·수정·삭제하고 로그아웃하면 로그인 화면으로 돌아옵니다.
 - 배포의 `/api/notes`는 비로그인 요청에 HTTP 401을 반환합니다. `/data.json`은 404를 유지하며 `/aleph.json`에는 배포 단계와 커밋이 표시됩니다. `/`에는 `X-Content-Type-Options: nosniff`가 설정돼 있습니다. 옛 공개 커밋과 배포 이력에는 1단계 자료가 남을 수 있습니다.
