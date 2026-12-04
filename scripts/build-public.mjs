@@ -18,7 +18,7 @@ if (config.step === 1) {
 } else {
   await rm(output, { force: true });
 }
-if (config.step >= 3) {
+if (config.step === 3 || config.step === 4) {
   await copyFile(resolve(root, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'), browserSdk);
 } else {
   await rm(browserSdk, { force: true });

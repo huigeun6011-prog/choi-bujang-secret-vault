@@ -2,10 +2,10 @@
 
 ## 현재 단계
 
-4단계 자료실은 Supabase Auth로 로그인한 계정에 자기 가상 메모의 조회·추가·수정·삭제를 허용합니다. 서버는 기존 `src/verify-login.mjs`로 토큰을 검증하고 소유자 ID를 결정합니다. 소유자 필드가 포함된 쓰기 요청은 거부합니다. 토큰이 없거나 유효하지 않으면 HTTP 401과 JSON 오류를 반환합니다.
+5단계 자료실은 로그인·세션 갱신·로그아웃을 Vercel의 `/api/session`에서 처리합니다. 브라우저는 같은 출처의 `/api/notes`에 요청하고, 서버는 `src/verify-login.mjs`로 로그인과 소유자를 확인합니다. 세션은 `HttpOnly`, `Secure`, `SameSite=Strict` 쿠키로 전달하며, 쿠키를 사용하는 쓰기 요청에는 자료실과 같은 출처를 요구합니다.
 
-- 새 데이터베이스에는 `supabase/migrations`의 SQL을 파일명 순으로 적용합니다. 기존 3단계 DB에는 `202612040003_note_owner_policies.sql`을 적용합니다. `anon`의 권한을 회수하고 `authenticated`에는 네 가지 메모 작업만 허용합니다. RLS는 모든 작업을 자기 행으로 제한하며, 행의 소유자 변경도 검사합니다. 실습 계정의 소유권은 Supabase에서 관리합니다.
-- Vercel 프로젝트의 Production 환경 변수에 `SUPABASE_URL`과 `SUPABASE_SECRET_KEY`를 설정한 뒤 GitHub에서 배포합니다. 서버 전용 키는 브라우저, 저장소, 응답, 로그에 넣지 않습니다.
+- 새 데이터베이스에는 `supabase/migrations`의 SQL을 파일명 순으로 적용합니다. 기존 4단계 DB에는 `202612040004_revoke_direct_notes_access.sql`을 적용해 메모 테이블에서 `PUBLIC`, `anon`, `authenticated`의 직접 권한을 회수합니다. RLS 정책과 서버 함수의 소유자 검사도 유지합니다. 원본 자료 경로는 `aleph.config.json`의 `originalApiUrl`에 기록합니다.
+- Vercel 프로젝트의 Production 환경 변수에 `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`를 설정한 뒤 GitHub에서 배포합니다. 로그인은 서버 함수의 공개 키를 사용하고, 메모 요청은 별도의 서버 전용 키를 사용합니다. 브라우저 배포 파일에는 두 키 모두 들어가지 않습니다.
 - `npm ci` 후 `npm run build -- --local`로 정적 빌드를 확인합니다. 실제 로그인을 확인하려면 Supabase Authentication의 Users에서 만든 실습 계정으로 배포 사이트에 로그인합니다. 로그인 뒤 메모를 추가·수정·삭제하고 로그아웃하면 로그인 화면으로 돌아옵니다.
 - 배포의 `/api/notes`는 비로그인 요청에 HTTP 401을 반환합니다. `/data.json`은 404를 유지하며 `/aleph.json`에는 배포 단계와 커밋이 표시됩니다. `/`에는 `X-Content-Type-Options: nosniff`가 설정돼 있습니다. 옛 공개 커밋과 배포 이력에는 1단계 자료가 남을 수 있습니다.
 - `bundle-notes.json`에 설명을 작성한 뒤 `npm run bundle`을 실행하면 현재 커밋의 제출 묶음이 `artifacts/submission.json`에 생성됩니다. 이 두 파일은 Git에 올리지 않습니다. 최종 판정은 방어전 상황실에서 확인합니다.

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 import { createLoginVerifier } from '../src/verify-login.mjs';
+import { getSessionCookies, isAppOrigin } from '../src/session-cookies.mjs';
 
 const config = JSON.parse(readFileSync(new URL('../aleph.config.json', import.meta.url), 'utf8'));
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -33,8 +34,13 @@ function noteInput(body) {
 
 export default async function handler(request, response) {
   response.setHeader('Cache-Control', 'no-store');
-  const auth = request.headers?.authorization;
+  const bearer = request.headers?.authorization;
+  const { access } = getSessionCookies(request);
+  const auth = bearer || (access && `Bearer ${access}`);
   if (!auth) return response.status(401).json({ error: 'AUTH_REQUIRED' });
+  if (!bearer && request.method !== 'GET' && !isAppOrigin(request, config.publicAppUrl)) {
+    return response.status(403).json({ error: 'ORIGIN_DENIED' });
+  }
 
   try {
     const { db, verify } = getServices();
