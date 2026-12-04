@@ -6,6 +6,7 @@ const root = resolve(import.meta.dirname, '..');
 const source = resolve(root, 'data.json');
 const output = resolve(root, 'public', 'data.json');
 const config = JSON.parse(await readFile(resolve(root, 'aleph.config.json'), 'utf8'));
+const browserSdk = resolve(root, 'public', 'supabase-sdk.js');
 await mkdir(resolve(root, 'public'), { recursive: true });
 if (config.step === 1) {
   const data = JSON.parse(await readFile(source, 'utf8'));
@@ -16,6 +17,11 @@ if (config.step === 1) {
   console.log('실습용 공개 자료를 public/data.json에 복사했습니다.');
 } else {
   await rm(output, { force: true });
+}
+if (config.step >= 3) {
+  await copyFile(resolve(root, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'), browserSdk);
+} else {
+  await rm(browserSdk, { force: true });
 }
 if (!process.argv.includes('--local')) {
   const identity = deploymentIdentity(process.env, config);
