@@ -1,0 +1,22 @@
+[
+  {
+    "name": "sql_injection",
+    "condition": "경보 설명이 요청 인자의 SQL 구문이나 데이터베이스 조회 삽입을 가리킨다.",
+    "evidence": "MITRE ATT&CK T1190에 해당하는 공개 앱 입력 처리 악용 징후다."
+  },
+  {
+    "name": "script_injection",
+    "condition": "경보 설명이 입력값의 스크립트 삽입 표식을 가리킨다.",
+    "evidence": "MITRE ATT&CK T1190에 해당하는 공개 앱을 통한 스크립트 삽입 징후다."
+  },
+  {
+    "name": "path_traversal",
+    "condition": "경보 설명이 여러 단계의 상위 경로 이동이나 허용 경로 이탈을 가리킨다.",
+    "evidence": "MITRE ATT&CK T1190에 해당하는 공개 앱의 경로 처리 악용 징후다."
+  },
+  {
+    "name": "command_injection",
+    "condition": "경보 설명이 같은 출발 주소에서 연속으로 나타난 명령 구분자 표기를 가리킨다.",
+    "evidence": "MITRE ATT&CK T1190에 해당하는 공개 앱의 입력값을 통한 명령 해석 악용 징후다."
+  }
+]
