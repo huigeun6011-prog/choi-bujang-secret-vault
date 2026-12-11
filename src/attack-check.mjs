@@ -1,7 +1,7 @@
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
 export async function runAttackChecks(config) {
-  if (![1, 2, 3, 4, 5, 6, 7].includes(config.step)) throw new Error('이 단계의 점검을 src/attack-check.mjs에 구현해 주세요.');
+  if (![1, 2, 3, 4, 5, 6, 7, 8].includes(config.step)) throw new Error('이 단계의 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
     app = new URL(config.publicAppUrl);
@@ -33,6 +33,27 @@ export async function runAttackChecks(config) {
         expected: '로컬 가상 요청에서 등록 기기 allow, 미등록 기기 deny, 7단계부터 복합 이상 step_up·재인증 후 allow',
         observed: results.map(item => `${item.name}: ${item.passed ? '통과' : '확인 필요'}`).join(', '),
       });
+      if (config.step >= 8) {
+        const { fixtureRequests } = await import('../scripts/fixture-7.mjs');
+        const { normal } = fixtureRequests();
+        const zone = async (service, route, queryLength = 0) => {
+          const [method, path] = route.split(' ');
+          return (await decide({ ...normal, service, method, path, route, queryLength })).decision;
+        };
+        const cases = [
+          ['메모 하나 읽기', 'allow', await zone('notes', 'GET /notes/:id')],
+          ['메모 전체 목록', 'deny', await zone('notes', 'GET /notes')],
+          ['쿼리로 기능 선택', 'deny', await zone('notes', 'GET /notes/:id', 12)],
+          ['공지 읽기', 'allow', await zone('notices', 'GET /notices/:id')],
+          ['공지 수정', 'deny', await zone('notices', 'PUT /notices/:id')],
+          ['강사 자료 읽기', 'deny', await zone('instructor', 'GET /instructor/:id')],
+        ];
+        attempts.push({
+          attackId: 'resource_zone_local_fixture',
+          expected: '로컬 가상 요청에서 메모 하나·공지 읽기 allow, 메모 목록·쿼리 기능·공지 수정·강사 자료 deny',
+          observed: cases.map(([name, want, got]) => `${name}: ${got}${got === want ? '' : ' (기대와 다름)'}`).join(', '),
+        });
+      }
     }
     return attempts;
   }
