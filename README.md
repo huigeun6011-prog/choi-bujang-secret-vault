@@ -142,7 +142,42 @@
      - `path_changed_after_signing_local`
      - `body_changed_after_signing_local`: 로컬 기기 관문 실행
      - `install_app_live`: 배포의 manifest와 비로그인 기기 상태 확인
-   - 로그인하고 승인된 기기로 배포에 보낸 요청은 묶음에 넣지 않았습니다(미실행).
+   - 로그인하고 승인된 기기로 배포에 보낸 요청은 묶음에 넣지 않았습니다. 아래 수동 실측을 참고하세요.
+
+배포 수동 실측 (2026-12-11, 커밋 `8a8b5f8`):
+- 실행 방법: 일회용 계정 `aleph-stage11-device3@example.com`으로 로그인했고, 브라우저와 WebAuthn 인증기 역할은 node 키가 맡았습니다.
+- 등록과 승인:
+
+  | 요청 | 결과 |
+  |---|---|
+  | 기기 등록 전 목록 | 403 `DEVICE_SIGNATURE_REQUIRED` |
+  | 등록 | 201 승인 대기 |
+  | 승인 전 확인 | 403 `DEVICE_PENDING` |
+  | 관리자 SQL 승인 뒤 확인 | 200 |
+
+- 승인 기기의 서명 요청:
+
+  | 요청 | 결과 |
+  |---|---|
+  | 목록 | 200 |
+  | 추가 | 201 |
+  | 수정 | 200 |
+
+- 서명 뒤 변조:
+
+  | 요청 | 결과 |
+  |---|---|
+  | 서명 제거 | 403 `DEVICE_SIGNATURE_REQUIRED` |
+  | 다른 메모 경로 | 403 `DEVICE_SIGNATURE_INVALID` |
+  | 복구 경로 | 403 `DEVICE_SIGNATURE_INVALID` |
+  | 본문 변경 | 403 `DEVICE_SIGNATURE_INVALID` |
+  | DELETE로 변경 | 403 `DEVICE_SIGNATURE_INVALID` |
+
+  변조 시도 뒤에도 메모 본문은 서명한 값 그대로였습니다.
+- 같은 요청을 그대로 다시 보내면 200이었습니다. 위의 재전송 한계입니다.
+- 회수: 관리자 SQL로 회수한 뒤 서명 요청은 403 `DEVICE_NOT_APPROVED`, 기기 확인은 403 `DEVICE_REVOKED`였습니다.
+- 시험 메모는 삭제했습니다.
+- 미실행: 실제 브라우저의 WebAuthn 화면(Windows Hello 등)으로 진행하는 등록·확인. 자동화 브라우저가 가상 인증기를 받지 않았습니다.
 
 ## 시작 틀과 다음 단계
 
