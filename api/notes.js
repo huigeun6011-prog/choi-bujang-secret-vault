@@ -27,26 +27,45 @@ function getServices() {
 const contentHash = ({ title, content }) => createHash('sha256')
   .update(JSON.stringify([title, content])).digest('hex');
 
-// 10단계: 백업의 소유자가 요청자와 같고 내용 해시가 맞을 때만 그 한 건을 되살립니다. 다른 메모는 건드리지 않습니다.
+// 생성·수정 때마다 내용을 덮어쓸 수 없는 새 버전으로 쌓습니다. 사본 실패는 원래 요청을 되돌리지 않고 결과로만 알립니다.
+async function saveVersion(db, noteId, ownerId, input) {
+  const { error } = await db.from('notes_backup').insert({
+    note_id: noteId, owner_id: ownerId, ...input, content_sha256: contentHash(input),
+  });
+  return !error;
+}
+
+// 10단계: 요청자 소유의 사본 버전만 봅니다. 현재 내용과 같은 마지막 버전의 바로 앞 버전(삭제됐으면 가장 최근 버전)을
+// 해시로 검증한 뒤 그 한 건만 되살립니다. 다른 메모는 건드리지 않습니다.
 async function restoreNote(db, noteId, ownerId, response) {
-  const { data: backup, error } = await db.from('notes_backup')
-    .select('note_id,owner_id,title,content,content_sha256')
-    .eq('note_id', noteId).eq('owner_id', ownerId).maybeSingle();
+  const { data: versions, error } = await db.from('notes_backup')
+    .select('version_id,title,content,content_sha256')
+    .eq('note_id', noteId).eq('owner_id', ownerId)
+    .order('version_id', { ascending: false }).limit(50);
   if (error) return response.status(503).json({ error: 'BACKUP_UNAVAILABLE' });
-  if (!backup) return response.status(404).json({ error: 'BACKUP_NOT_FOUND' });
-  if (contentHash(backup) !== backup.content_sha256) {
-    return response.status(409).json({ error: 'BACKUP_HASH_MISMATCH' });
-  }
+  if (!versions?.length) return response.status(404).json({ error: 'BACKUP_NOT_FOUND' });
   const notes = db.from('notes');
-  const { data: current, error: readError } = await notes.select('owner_id').eq('note_id', noteId).maybeSingle();
+  const { data: current, error: readError } = await notes.select('owner_id,title,content')
+    .eq('note_id', noteId).maybeSingle();
   if (readError) return response.status(503).json({ error: 'NOTES_UNAVAILABLE' });
   if (current && current.owner_id !== ownerId) return response.status(409).json({ error: 'NOTE_CONFLICT' });
-  const restored = { title: backup.title, content: backup.content };
+  let target = versions[0];
+  if (current) {
+    const match = versions.findIndex(version => version.content_sha256 === contentHash(current));
+    target = match === -1 ? versions[0] : versions[match + 1];
+  }
+  if (!target) {
+    return response.status(200).json({ id: noteId, restored: false, contentSha256: contentHash(current) });
+  }
+  if (contentHash(target) !== target.content_sha256) {
+    return response.status(409).json({ error: 'BACKUP_HASH_MISMATCH' });
+  }
+  const restored = { title: target.title, content: target.content };
   const { error: writeError } = current
     ? await notes.update(restored).eq('note_id', noteId).eq('owner_id', ownerId)
     : await notes.insert({ ...restored, note_id: noteId, owner_id: ownerId });
   if (writeError) return response.status(503).json({ error: 'NOTES_UNAVAILABLE' });
-  return response.status(200).json({ id: noteId, restored: true, contentSha256: backup.content_sha256 });
+  return response.status(200).json({ id: noteId, restored: true, contentSha256: target.content_sha256 });
 }
 
 function noteInput(body) {
@@ -100,11 +119,7 @@ export default async function handler(request, response) {
       const { error } = await notes.insert({ ...input, note_id: id, owner_id: principal.userId });
       if (error?.code === '23505') return response.status(409).json({ error: 'NOTE_CONFLICT' });
       if (error) return response.status(503).json({ error: 'NOTES_UNAVAILABLE' });
-      // 생성 시점의 내용을 덮어쓸 수 없는 사본으로 남깁니다. 사본 실패는 메모 생성을 되돌리지 않고 응답에 표시합니다.
-      const { error: backupError } = await db.from('notes_backup').insert({
-        note_id: id, owner_id: principal.userId, ...input, content_sha256: contentHash(input),
-      });
-      return response.status(201).json({ id, backedUp: !backupError });
+      return response.status(201).json({ id, backedUp: await saveVersion(db, id, principal.userId, input) });
     }
 
     if (!item) {
@@ -128,6 +143,7 @@ export default async function handler(request, response) {
     if (error) return response.status(503).json({ error: 'NOTES_UNAVAILABLE' });
     if (!data) return response.status(404).json({ error: 'NOTE_NOT_FOUND' });
     if (request.method === 'DELETE') return response.status(204).end();
+    if (request.method === 'PUT') await saveVersion(db, noteId, principal.userId, { title: data.title, content: data.body });
     return response.status(200).json(data);
   } catch {
     return response.status(503).json({ error: 'NOTES_UNAVAILABLE' });

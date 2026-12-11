@@ -7,6 +7,7 @@
     "supabase/migrations/202612040002_authenticated_notes.sql": "3a7e1b40337debd78e0b4c7e5bfbda6e6e8695d625444b53f7465b2dd4787f71",
     "supabase/migrations/202612040003_note_owner_policies.sql": "82f78e362e4b61977952e834664b559380c003d3c2bea7a68da1f929e9ddee93",
     "supabase/migrations/202612040004_revoke_direct_notes_access.sql": "f2f67be884efa60df73694d3b2aa4cb895a4ea95ab8ea3a4c236a15054b5ce8a",
-    "supabase/migrations/202612110005_notes_backup.sql": "57e3a0a81ba443c236477bdff2504767d8a05b58a7643916af6382f2fb0cde7a"
+    "supabase/migrations/202612110005_notes_backup.sql": "57e3a0a81ba443c236477bdff2504767d8a05b58a7643916af6382f2fb0cde7a",
+    "supabase/migrations/202612110006_notes_backup_versions.sql": "9dead9048ebc98f633a38340369d94afb2ad6832a355fdb91532bbacdc627bba"
   }
 }

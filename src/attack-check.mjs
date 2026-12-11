@@ -91,6 +91,38 @@ export async function runAttackChecks(config) {
         expected: '검증한 정책 사본의 해시가 맞고 현재 운영 정책과 같음',
         observed: observed.slice(0, 300),
       });
+      // 복구 뒤 재시험: 시험 정책에서 기기 규칙을 일부러 끈 판정기와 검증한 사본으로 되돌린 판정기를 각각 실제로 불러
+      // 같은 가상 요청을 다시 보냅니다. 운영 파일은 건드리지 않고 임시 폴더만 씁니다.
+      const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+      const { tmpdir } = await import('node:os');
+      const { join } = await import('node:path');
+      const { pathToFileURL } = await import('node:url');
+      const { checkDecider } = await import('../scripts/decider-test.mjs');
+      const dir = mkdtempSync(join(tmpdir(), 'aleph-restore-'));
+      let retest;
+      try {
+        const verified = verifiedBackup().files['src/decider.mjs'];
+        const tampered = verified.replace('if (request.deviceRegistered !== true) {', 'if (false) {');
+        const runWith = async (name, text) => {
+          const file = join(dir, `${name}.mjs`);
+          writeFileSync(file, text, 'utf8');
+          const mod = await import(pathToFileURL(file).href);
+          return checkDecider({ decide: mod.decide, ruleIds: mod.RULE_IDS });
+        };
+        const before = await runWith('tampered', tampered);
+        const after = await runWith('restored', verified);
+        const summary = results => results.map(item => `${item.name} ${item.passed ? '통과' : '실패'}`).join('·');
+        retest = `변조 정책: ${summary(before)} / 사본으로 되돌린 정책: ${summary(after)}`;
+      } catch (error) {
+        retest = `중단: ${error.message}`;
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+      attempts.push({
+        attackId: 'post_restore_retest',
+        expected: '기기 규칙을 끈 변조 정책은 미등록 기기 요청을 막지 못하고, 사본으로 되돌린 정책은 정상 요청 허용·금지 요청 거부',
+        observed: retest.slice(0, 300),
+      });
     }
     return attempts;
   }
