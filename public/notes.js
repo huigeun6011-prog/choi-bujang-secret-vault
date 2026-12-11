@@ -138,7 +138,54 @@ async function openWorkspace() {
   device.hidden = true;
   workspace.hidden = false;
   await loadNotes();
+  await loadOps();
 }
+
+// 12단계 작전실: 서버가 센 값만 그대로 보여 줍니다. 화면 문구를 통과 근거로 쓰지 않습니다.
+const opsList = document.querySelector('#ops');
+const stateNames = { pending: '승인 대기', approved: '승인됨', revoked: '회수됨' };
+async function loadOps() {
+  const signed = await signedHeaders('GET', '/api/ops', '');
+  if (!signed) return showDevice('기기 확인이 다시 필요합니다.');
+  const response = await fetch('/api/ops', { headers: signed });
+  if (response.status === 401) return setSignedIn(false);
+  if (response.status === 403) return showDevice('기기 확인이 다시 필요합니다.');
+  if (!response.ok) throw new Error('작전실 기록을 불러오지 못했습니다.');
+  const o = await response.json();
+  const entries = [
+    ['확인 시각', o.checkedAt], ['서버 요청 ID', o.requestId ?? '-'],
+    ['판정기 규칙', `${o.decider.ruleIds.join(', ')} (${o.decider.source})`],
+    ['탐지 규칙', `${o.detection.rule}: ${o.detection.window} 안 ${o.detection.threshold} (${o.detection.source})`],
+    ['탐지 사건', o.detection.engineEvents],
+    ['기기·회수 상태', o.revocation.devices.map(d => `${d.deviceId} ${stateNames[d.state] ?? d.state}`).join(', ') || '등록 기기 없음'],
+    ['복구 사본', `메모 ${o.restore.notes}건 · 버전 ${o.restore.versions}개 (쓰기 ${o.restore.writes}, 복구 ${o.restore.restores})`],
+    ['마지막 복구', o.restore.lastRestoreAt ?? '없음'], ['고정 복구 대상', o.restore.fixedTarget],
+  ];
+  opsList.replaceChildren(...entries.flatMap(([k, v]) => {
+    const dt = document.createElement('dt'); dt.textContent = k;
+    const dd = document.createElement('dd'); dd.textContent = v;
+    return [dt, dd];
+  }));
+}
+const opsRefresh = document.querySelector('#ops-refresh');
+opsRefresh.addEventListener('click', () => busy(opsRefresh, loadOps));
+
+// 시험표: 저장소에 커밋된 ops-results.json을 그대로 표로 보여 줍니다.
+fetch('/ops-results.json').then(r => r.ok ? r.json() : null).then(data => {
+  const summary = document.querySelector('#ops-table-summary');
+  if (!data) { summary.textContent = '결과 파일 없음'; return; }
+  const s = data.summary;
+  summary.textContent = `${data.generatedAt} · 배포 ${s.live} · 로컬 ${s.local} · 미실행 ${s.notRun} · 기대와 다름 ${s.mismatched}`;
+  document.querySelector('#ops-rows').replaceChildren(...data.rows.map(r => {
+    const tr = document.createElement('tr');
+    for (const v of [r.stage, r.kind, r.request, r.expected, r.actual, r.where, r.requestId, r.checkedAt]) {
+      const td = document.createElement('td'); td.textContent = v; tr.append(td);
+    }
+    if (r.result === '기대와 다름') tr.children[4].className = 'bad';
+    if (r.where === '미실행') tr.children[5].className = 'muted';
+    return tr;
+  }));
+}).catch(() => {});
 
 deviceRegister.addEventListener('click', () => busy(deviceRegister, async () => {
   let result;

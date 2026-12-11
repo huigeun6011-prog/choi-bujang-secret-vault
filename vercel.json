@@ -5,6 +5,7 @@
   "outputDirectory": "public",
   "rewrites": [
     { "source": "/api/device", "destination": "/api/notes?device=1" },
+    { "source": "/api/ops", "destination": "/api/notes?ops=1" },
     { "source": "/api/notes/:id/restore", "destination": "/api/notes?noteId=:id&restore=1" },
     { "source": "/api/notes/:id", "destination": "/api/notes?noteId=:id" }
   ],

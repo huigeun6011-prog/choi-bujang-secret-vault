@@ -1,4 +1,4 @@
-# BYTE BACK 방어전 자료실 R11
+# BYTE BACK 방어전 자료실 R12
 
 ## 현재 단계
 
@@ -178,6 +178,75 @@
 - 회수: 관리자 SQL로 회수한 뒤 서명 요청은 403 `DEVICE_NOT_APPROVED`, 기기 확인은 403 `DEVICE_REVOKED`였습니다.
 - 시험 메모는 삭제했습니다.
 - 미실행: 실제 브라우저의 WebAuthn 화면(Windows Hello 등)으로 진행하는 등록·확인. 자동화 브라우저가 가상 인증기를 받지 않았습니다.
+
+## 12단계 · 탈환 작전실을 완성합니다
+
+### 탈환 작전실 (화면)
+
+로그인하고 승인 기기로 확인하면 메모 아래에 「탈환 작전실」이 보입니다. 값은 모두 서버 `GET /api/ops`의 응답에서 옵니다. 이 요청도 메모 요청과 같은 기기 서명 관문을 거칩니다. 메모 본문과 제목은 서버가 읽지 않습니다.
+
+| 항목 | 출처 |
+|---|---|
+| 판정기 규칙 | `src/decider.mjs`의 `RULE_IDS` |
+| 탐지 규칙 | `src/detect.mjs`의 `burst_read`. 운영 엔진의 사건 전달은 이 앱에 연결되지 않아 「미연결」로 표시합니다. |
+| 기기·회수 상태 | `devices` 테이블에서 이 계정의 기기 상태(승인 대기·승인됨·회수됨) |
+| 복구 사본 | `notes_backup`에서 이 계정의 메모 수, 버전 수(쓰기·복구), 마지막 복구 시각, 고정 복구 대상 |
+
+### 1~11단계 시험표
+
+- 실행: `npm run ops:check -- --write`
+- 동작:
+  - 정상·금지 요청 30건을 실제로 보냅니다.
+  - `docs/OPS_RESULTS.md`와 `public/ops-results.json`에 기대 결과, 실제 결과, 요청 ID(Vercel `x-vercel-id`, Supabase `sb-request-id`), 확인 시각을 남깁니다.
+  - 화면 아래 「1~11단계 시험표」는 이 파일을 그대로 보여 줍니다.
+- 실행 위치 구분:
+  - 「배포」: 실제 배포 주소에 보낸 요청
+  - 「로컬」: 이 저장소의 판정기·탐지기·기기 관문·복구 함수를 가상 입력으로 실행한 결과
+  - 「미실행」: 로그인 계정이나 승인 기기가 필요해 보내지 않은 요청. 통과로 세지 않습니다.
+- 이 표는 심판 판정이 아니며, 41종 공격 전체를 대신하지 않습니다.
+- `npm run bundle`도 같은 시험을 다시 실행합니다. 연속 공격 세 묶음과 표 요약을 제출 묶음에 기록합니다:
+  - `combo_anon_then_other_note`
+  - `combo_unregistered_then_revoked`
+  - `combo_restore_then_unsigned_and_zone`
+  - `ops_table_measured`
+
+### 출처: 제공 엔진과 학생 작업
+
+| 구분 | 내용 |
+|---|---|
+| **ALEPH SDP 엔진 (운영 측 제공)** | 반 엔진·릴레이가 신원·기기·경로를 먼저 확인하고 `aleph.decision.v1` 요청을 판정기에 넘깁니다. 실제 기기 등록 여부(`deviceRegistered`), 사건 전달과 권한 회수, 심판 접수(`judgeIssuer`)도 운영 측이 맡습니다. 계약은 `docs/DECIDER_REQUEST.md`, `docs/DETECT_EVENTS.md`에 있습니다. 시작 틀 문서는 `package/`에 있습니다. |
+| **학생 작업** | 판정기 `src/decider.mjs`, 탐지 규칙 `src/detect.mjs` |
+|  | 자료실 API `api/notes.js`, `api/session.js`, `src/verify-login.mjs`, `src/session-cookies.mjs` |
+|  | 복구 `restoreNote`, `scripts/policy-backup.mjs`, `policy-backup/` |
+|  | 접속 앱과 기기 승인: `public/`, `src/device.mjs`, `src/device-api.mjs` |
+|  | 작전실 `src/ops.mjs`, 시험표 `scripts/ops-check.mjs`, DB 마이그레이션 `supabase/migrations/` |
+
+### 설치·실행·중지·복구 (검사 커밋 기준)
+
+1. **설치**
+   - `npm ci`
+   - Supabase에 `supabase/migrations`의 SQL을 파일명 순서대로 적용합니다.
+   - Vercel Production 환경 변수 `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`는 Vercel 설정 화면의 비밀 입력란에 직접 넣습니다. 저장소와 제출 묶음에는 넣지 않습니다.
+2. **실행**
+   - GitHub `main`에 push하면 Vercel이 `npm run build`로 배포합니다.
+   - `/aleph.json`의 커밋이 바뀌었는지 확인합니다.
+   - 판정기·탐지기 확인: `npm run decider:test`, `npm run detect:test`
+   - 기기·복구·작전실 확인: `npm run test:device`, `npm run test:restore`, `npm run test:ops`
+3. **접속 앱**
+   - 배포 주소에서 로그인한 뒤 「이 기기 등록 요청」을 누릅니다.
+   - 관리자가 SQL로 승인합니다: `update public.devices set approved_at = now() where device_id = '<기기 ID>';`
+   - 「이 기기로 확인」을 누릅니다.
+4. **중지**
+   - 기기 하나: `update public.devices set revoked_at = now() where device_id = '<기기 ID>';`. 바로 다음 요청부터 403입니다.
+   - 서비스 전체: Vercel 프로젝트에서 배포를 내리거나 이전 배포로 되돌립니다.
+5. **복구**
+   - 메모: 시험 계정 B의 고정 대상만 `POST /api/notes/:id/restore`로 복구합니다(10단계).
+   - 정책: `policy-backup/`의 검증한 사본(해시 포함)과 운영 정책을 대조합니다.
+     - `npm run bundle`의 `policy_backup_verified`가 이 대조를 실행합니다.
+     - 되돌리기 연습: `node scripts/policy-backup.mjs simulate`, `diff`, `restore --yes`. 이 연습은 시험 폴더 `policy-test/`에만 적용됩니다.
+     - 운영 파일이 바뀌었다면 사본의 해당 파일로 되돌린 뒤 커밋·배포합니다.
+     - 12단계에서 11단계의 기기 테이블 정책(`202612110008_devices.sql`)까지 넣어 사본을 다시 만들었습니다. 파일 10개, `snapshot --force`.
+   - 복구 뒤에는 `npm run ops:check -- --write`로 시험표를 다시 만듭니다.
 
 ## 시작 틀과 다음 단계
 

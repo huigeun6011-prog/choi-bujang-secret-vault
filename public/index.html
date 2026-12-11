@@ -28,12 +28,19 @@
     .device { margin: 22px 0; padding: 18px; border: 1px solid #51667c; border-radius: 14px; background: #1a2a3d; }
     .device p { margin: 6px 0; font-size: 15px; }
     .small { font-size: 14px; color: #8fa5bd; }
+    .ops { margin-top: 28px; }
+    .ops dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: 15px; }
+    .ops dt { color: #8fa5bd; } .ops dd { margin: 0; overflow-wrap: anywhere; }
+    .table-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; font-size: 13px; width: 100%; }
+    th, td { border-bottom: 1px solid #51667c; padding: 5px 7px; text-align: left; vertical-align: top; }
+    td.bad { color: #ffb4c0; } td.muted { color: #8fa5bd; }
     [hidden] { display: none !important; }
   </style>
 </head>
 <body>
   <main>
-    <div class="eyebrow">BYTE BACK · 11단계</div>
+    <div class="eyebrow">BYTE BACK · 12단계</div>
     <h1>내 자료실</h1>
     <form id="login" hidden>
       <label>이메일 <input name="email" type="email" autocomplete="username" required></label>
@@ -57,7 +64,18 @@
       </form>
       <h2>내 가상 메모</h2>
       <ul id="notes"></ul>
+      <section class="ops" aria-labelledby="ops-title">
+        <h2 id="ops-title">탈환 작전실</h2>
+        <p class="small">서버 <code>/api/ops</code>가 이 계정의 기록을 세어 돌려준 값만 표시합니다. 메모 본문은 표시하지 않습니다.</p>
+        <button id="ops-refresh" type="button">작전실 새로고침</button>
+        <dl id="ops"></dl>
+      </section>
     </section>
+    <details class="ops" id="ops-table">
+      <summary>1~11단계 시험표 (<span id="ops-table-summary">불러오는 중</span>)</summary>
+      <p class="small">저장소의 <code>npm run ops:check -- --write</code>가 실제로 보낸 요청과 로컬 실행 결과입니다. 심판 판정이 아니며, 미실행은 통과로 세지 않습니다.</p>
+      <div class="table-wrap"><table><thead><tr><th>단계</th><th>구분</th><th>요청</th><th>기대</th><th>실제</th><th>실행</th><th>요청 ID</th><th>확인 시각</th></tr></thead><tbody id="ops-rows"></tbody></table></div>
+    </details>
     <p id="status" role="status">로그인 상태를 확인하고 있습니다.</p>
     <p id="install" class="small"></p>
   </main>

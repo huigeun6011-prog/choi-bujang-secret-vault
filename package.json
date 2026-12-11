@@ -8,9 +8,11 @@
     "test:package": "node --test test/package-starter.test.mjs",
     "test:restore": "node --test test/restore.test.mjs",
     "test:device": "node --test test/device.test.mjs",
+    "test:ops": "node --test test/ops.test.mjs",
     "bundle": "node scripts/bundle.mjs",
     "decider:test": "node scripts/decider-test.mjs",
     "detect:test": "node scripts/detect-test.mjs",
+    "ops:check": "node scripts/ops-check.mjs",
     "fixture:7": "node scripts/fixture-7.mjs",
     "xdr:run": "node scripts/xdr-run.mjs"
   },

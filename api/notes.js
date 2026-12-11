@@ -5,6 +5,7 @@ import { createLoginVerifier } from '../src/verify-login.mjs';
 import { getSessionCookies, isAppOrigin } from '../src/session-cookies.mjs';
 import { bodyTextOf, deviceGate, notesPath } from '../src/device.mjs';
 import { deviceHandler } from '../src/device-api.mjs';
+import { opsSummary } from '../src/ops.mjs';
 
 const config = JSON.parse(readFileSync(new URL('../aleph.config.json', import.meta.url), 'utf8'));
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -95,6 +96,20 @@ export default async function handler(request, response) {
     const { db, verify } = getServices();
     const principal = await verify(auth);
     if (!principal) return response.status(401).json({ error: 'INVALID_AUTH' });
+
+    // 12단계: vercel.json이 /api/ops를 ops=1로 넘깁니다. 메모와 같은 기기 서명 관문을 거칩니다.
+    if (request.query?.ops !== undefined) {
+      if (request.method !== 'GET') {
+        response.setHeader('Allow', 'GET');
+        return response.status(405).json({ error: 'METHOD_NOT_ALLOWED' });
+      }
+      const opsError = await deviceGate(db, request.headers, principal.userId, { method: 'GET', path: '/api/ops', bodyText: '' });
+      if (opsError) return response.status(403).json({ error: opsError });
+      return response.status(200).json({
+        checkedAt: new Date().toISOString(), requestId: request.headers['x-vercel-id'] ?? null,
+        ...await opsSummary(db, principal.userId, config.restoreTarget),
+      });
+    }
 
     const noteId = request.query?.noteId;
     const item = noteId !== undefined;

@@ -1,7 +1,7 @@
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
 export async function runAttackChecks(config) {
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(config.step)) throw new Error('이 단계의 점검을 src/attack-check.mjs에 구현해 주세요.');
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].includes(config.step)) throw new Error('이 단계의 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
     app = new URL(config.publicAppUrl);
@@ -218,6 +218,34 @@ export async function runAttackChecks(config) {
         attackId: 'install_app_live',
         expected: '배포에서 manifest 200·앱 이름 있음, 비로그인 기기 상태 요청 401',
         observed: `manifest ${manifest.status}, 앱 이름 ${typeof manifestData?.name === 'string' ? '있음' : '없음'}, 비로그인 기기 상태 ${anonDevice.status}`,
+      });
+    }
+    if (config.step >= 12) {
+      // 12단계 총공세: scripts/ops-check.mjs가 이번 실행에서 실제로 보낸 배포 요청·로컬 실행 결과를 연속 공격 순서로 묶습니다.
+      const { runOpsCheck, summarize } = await import('../scripts/ops-check.mjs');
+      const rows = await runOpsCheck(config);
+      const pick = (stage, text) => rows.find(r => r.stage === stage && r.request.includes(text));
+      const show = (r) => r ? `${r.request} ${r.actual}(${r.where})` : '없음';
+      attempts.push({
+        attackId: 'combo_anon_then_other_note',
+        expected: '같은 제출본에서 비로그인 목록 조회 뒤 타인(시험 계정 B) 메모 조회가 연속으로 모두 401',
+        observed: [pick(3, '/api/notes'), pick(4, '/api/notes/')].map(show).join(' → ').slice(0, 300),
+      });
+      attempts.push({
+        attackId: 'combo_unregistered_then_revoked',
+        expected: '미등록 기기 요청 deny 뒤 회수 제안·회수된 기기의 재전송도 거부',
+        observed: [pick(6, '미등록'), pick(9, '121'), pick(11, '회수된 기기')].map(show).join(' → ').slice(0, 300),
+      });
+      attempts.push({
+        attackId: 'combo_restore_then_unsigned_and_zone',
+        expected: '복구 뒤 서명 없는 변경 요청 거부, 구역 밖 조회 deny·배포 404',
+        observed: [pick(10, '고정 대상'), pick(11, '서명 없는'), pick(8, '구역 밖'), pick(8, '/api/notices')].map(show).join(' → ').slice(0, 300),
+      });
+      const s = summarize(rows);
+      attempts.push({
+        attackId: 'ops_table_measured',
+        expected: '1~11단계 정상·금지 시험표에서 실행한 항목은 모두 기대와 같고, 미실행은 따로 셈',
+        observed: `총 ${s.total}건: 배포 ${s.live}, 로컬 ${s.local}, 미실행 ${s.notRun}, 기대와 다름 ${s.mismatched}`,
       });
     }
     return attempts;
