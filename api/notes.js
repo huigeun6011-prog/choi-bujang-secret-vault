@@ -27,32 +27,52 @@ function getServices() {
 const contentHash = ({ title, content }) => createHash('sha256')
   .update(JSON.stringify([title, content])).digest('hex');
 
-// 생성·수정 때마다 내용을 덮어쓸 수 없는 새 버전으로 쌓습니다. 사본 실패는 원래 요청을 되돌리지 않고 결과로만 알립니다.
-async function saveVersion(db, noteId, ownerId, input) {
+// 생성·수정·복구 때마다 내용을 덮어쓸 수 없는 새 기록으로 쌓습니다. 사본 실패는 원래 요청을 되돌리지 않고 결과로만 알립니다.
+async function saveVersion(db, noteId, ownerId, input, kind = 'write') {
   const { error } = await db.from('notes_backup').insert({
-    note_id: noteId, owner_id: ownerId, ...input, content_sha256: contentHash(input),
+    note_id: noteId, owner_id: ownerId, title: input.title, content: input.content,
+    content_sha256: contentHash(input), kind,
   });
   return !error;
 }
 
-// 10단계: 요청자 소유의 사본 버전만 봅니다. 현재 내용과 같은 마지막 버전의 바로 앞 버전(삭제됐으면 가장 최근 버전)을
-// 해시로 검증한 뒤 그 한 건만 되살립니다. 다른 메모는 건드리지 않습니다.
-async function restoreNote(db, noteId, ownerId, response) {
-  const { data: versions, error } = await db.from('notes_backup')
-    .select('version_id,title,content,content_sha256')
+// 기록을 오래된 순으로 읽어 유효한 버전만 남깁니다. 복구 기록을 만나면 그 내용까지 되감아 그 뒤의 변조 버전을 버립니다.
+function validHistory(rows) {
+  const history = [];
+  for (const row of rows) {
+    if (row.kind !== 'restore') { history.push(row); continue; }
+    while (history.length && history.at(-1).content_sha256 !== row.content_sha256) history.pop();
+    if (!history.length) history.push(row);
+  }
+  return history;
+}
+
+// 10단계: 요청자 소유의 사본 기록만 봅니다. 현재 내용과 같은 유효 버전의 바로 앞 버전(삭제됐거나 사본에 없는 내용이면
+// 가장 최근 유효 버전)을 해시로 검증한 뒤 그 한 건만 되살립니다. 다른 메모는 건드리지 않습니다.
+export async function restoreNote(db, noteId, ownerId, response) {
+  const { data: newest, error } = await db.from('notes_backup')
+    .select('version_id,kind,title,content,content_sha256')
     .eq('note_id', noteId).eq('owner_id', ownerId)
-    .order('version_id', { ascending: false }).limit(50);
+    .order('version_id', { ascending: false }).limit(200);
   if (error) return response.status(503).json({ error: 'BACKUP_UNAVAILABLE' });
-  if (!versions?.length) return response.status(404).json({ error: 'BACKUP_NOT_FOUND' });
+  if (!newest?.length) return response.status(404).json({ error: 'BACKUP_NOT_FOUND' });
+  const rows = [...newest].reverse();
+  const history = validHistory(rows);
   const notes = db.from('notes');
   const { data: current, error: readError } = await notes.select('owner_id,title,content')
     .eq('note_id', noteId).maybeSingle();
   if (readError) return response.status(503).json({ error: 'NOTES_UNAVAILABLE' });
   if (current && current.owner_id !== ownerId) return response.status(409).json({ error: 'NOTE_CONFLICT' });
-  let target = versions[0];
+  let target = history.at(-1);
   if (current) {
-    const match = versions.findIndex(version => version.content_sha256 === contentHash(current));
-    target = match === -1 ? versions[0] : versions[match + 1];
+    const currentHash = contentHash(current);
+    const last = rows.at(-1);
+    // 방금 복구한 내용 그대로면 다시 부르더라도 아무것도 바꾸지 않습니다.
+    if (last.kind === 'restore' && last.content_sha256 === currentHash) {
+      return response.status(200).json({ id: noteId, restored: false, contentSha256: currentHash });
+    }
+    const match = history.findLastIndex(version => version.content_sha256 === currentHash);
+    target = match === -1 ? history.at(-1) : history[match - 1];
   }
   if (!target) {
     return response.status(200).json({ id: noteId, restored: false, contentSha256: contentHash(current) });
@@ -65,6 +85,7 @@ async function restoreNote(db, noteId, ownerId, response) {
     ? await notes.update(restored).eq('note_id', noteId).eq('owner_id', ownerId)
     : await notes.insert({ ...restored, note_id: noteId, owner_id: ownerId });
   if (writeError) return response.status(503).json({ error: 'NOTES_UNAVAILABLE' });
+  await saveVersion(db, noteId, ownerId, restored, 'restore');
   return response.status(200).json({ id: noteId, restored: true, contentSha256: target.content_sha256 });
 }
 
