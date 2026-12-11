@@ -8,8 +8,9 @@ import { createHash, randomUUID } from 'node:crypto';
 
 const NIL = '00000000-0000-4000-8000-000000000000';
 
-// writes: false이면 POST 요청을 보내지 않고 미실행으로 남깁니다(제출 묶음·심판 격리 환경은 GET·HEAD만 허용).
-export async function runOpsCheck(config, { writes = true } = {}) {
+// writes가 false(기본)이면 POST 요청을 보내지 않고 미실행으로 남깁니다(제출 묶음·심판 격리 환경은 GET·HEAD만 허용).
+// 배포 요청에는 점검 꼬리표 alephEvidence { caseId, requestKey: 'probe' }를 붙입니다.
+export async function runOpsCheck(config, { writes = false, caseId = 'ops_table_measured' } = {}) {
   const app = new URL(config.publicAppUrl);
   const rows = [];
   const add = (stage, kind, request, expected, ok, actual, where, requestId = '-') => rows.push({
@@ -23,7 +24,7 @@ export async function runOpsCheck(config, { writes = true } = {}) {
       return null;
     }
     try {
-      const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(10000), ...init });
+      const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(10000), ...init, alephEvidence: { caseId, requestKey: 'probe' } });
       const body = await r.json().catch(() => null);
       const actual = `HTTP ${r.status}${typeof body?.error === 'string' ? ` ${body.error}` : ''}`;
       const id = r.headers.get('x-vercel-id') ?? r.headers.get('sb-request-id') ?? '-';

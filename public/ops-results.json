@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-11T02:37:47.931Z",
-  "deployedCommit": "2f529c43128e",
+  "generatedAt": "2026-12-11T02:57:43.602Z",
+  "deployedCommit": "b1cddcc81488",
   "summary": {
     "total": 30,
-    "live": 10,
+    "live": 8,
     "local": 16,
-    "notRun": 4,
+    "notRun": 6,
     "mismatched": 0
   },
   "rows": [
@@ -17,8 +17,8 @@
       "actual": "HTTP 200",
       "result": "기대와 같음",
       "where": "배포",
-      "requestId": "icn1::s2bzs-1796956667203-17da1a005d1b",
-      "checkedAt": "2026-12-11T02:37:46.574Z"
+      "requestId": "icn1::mnjmb-1796957862938-f7d68767d534",
+      "checkedAt": "2026-12-11T02:57:42.514Z"
     },
     {
       "stage": 2,
@@ -28,8 +28,8 @@
       "actual": "HTTP 404",
       "result": "기대와 같음",
       "where": "배포",
-      "requestId": "icn1::s2bzs-1796956667230-37ab0de2ea6d",
-      "checkedAt": "2026-12-11T02:37:46.591Z"
+      "requestId": "icn1::fwft6-1796957863176-1260387eafe0",
+      "checkedAt": "2026-12-11T02:57:42.537Z"
     },
     {
       "stage": 3,
@@ -39,8 +39,8 @@
       "actual": "HTTP 401 AUTH_REQUIRED",
       "result": "기대와 같음",
       "where": "배포",
-      "requestId": "icn1::iad1::z25nx-1796956667260-9159669a93bb",
-      "checkedAt": "2026-12-11T02:37:46.815Z"
+      "requestId": "icn1::iad1::fjzph-1796957863218-4c40254860c6",
+      "checkedAt": "2026-12-11T02:57:42.800Z"
     },
     {
       "stage": 4,
@@ -50,8 +50,8 @@
       "actual": "HTTP 401 AUTH_REQUIRED",
       "result": "기대와 같음",
       "where": "배포",
-      "requestId": "icn1::iad1::79pt8-1796956667466-05412b059b7c",
-      "checkedAt": "2026-12-11T02:37:47.030Z"
+      "requestId": "icn1::iad1::s2bzs-1796957863458-87fde83f9718",
+      "checkedAt": "2026-12-11T02:57:43.006Z"
     },
     {
       "stage": 5,
@@ -61,19 +61,19 @@
       "actual": "HTTP 401",
       "result": "기대와 같음",
       "where": "배포",
-      "requestId": "01a262f6-bf47-71fc-a4c4-cfaeb30056eb",
-      "checkedAt": "2026-12-11T02:37:47.084Z"
+      "requestId": "01a26308-ff1a-76f2-86b7-85d181dd4c23",
+      "checkedAt": "2026-12-11T02:57:43.329Z"
     },
     {
       "stage": 5,
       "kind": "금지",
       "request": "POST /api/session",
       "expected": "HTTP 403",
-      "actual": "HTTP 403 ORIGIN_DENIED",
-      "result": "기대와 같음",
-      "where": "배포",
-      "requestId": "icn1::iad1::fjzph-1796956667743-72966acbbb7c",
-      "checkedAt": "2026-12-11T02:37:47.304Z"
+      "actual": "미실행 (쓰기 요청: 제출 묶음에서는 보내지 않음)",
+      "result": "미실행",
+      "where": "미실행",
+      "requestId": "-",
+      "checkedAt": "-"
     },
     {
       "stage": 6,
@@ -83,8 +83,8 @@
       "actual": "allow approved",
       "result": "기대와 같음",
       "where": "로컬",
-      "requestId": "a8055142-fa6a-428d-9115-b8b3d0b04bd8",
-      "checkedAt": "2026-12-11T02:37:47.310Z"
+      "requestId": "1f42aa12-ba16-4e6d-af3b-1c363f3f706f",
+      "checkedAt": "2026-12-11T02:57:43.333Z"
     },
     {
       "stage": 6,
@@ -94,8 +94,8 @@
       "actual": "deny device_not_registered",
       "result": "기대와 같음",
       "where": "로컬",
-      "requestId": "8e1562c9-f08b-4207-bd01-41eb54dcf10f",
-      "checkedAt": "2026-12-11T02:37:47.310Z"
+      "requestId": "f556b801-caee-46e9-a3ed-8c4555a205e4",
+      "checkedAt": "2026-12-11T02:57:43.333Z"
     },
     {
       "stage": 7,
@@ -105,8 +105,8 @@
       "actual": "step_up step_up_required",
       "result": "기대와 같음",
       "where": "로컬",
-      "requestId": "a80fd710-1a69-41af-af76-848e243fd477",
-      "checkedAt": "2026-12-11T02:37:47.311Z"
+      "requestId": "5a4f8d16-ca73-4f71-ba14-064eb4e7441d",
+      "checkedAt": "2026-12-11T02:57:43.333Z"
     },
     {
       "stage": 7,
@@ -116,8 +116,8 @@
       "actual": "allow approved",
       "result": "기대와 같음",
       "where": "로컬",
-      "requestId": "cda6a611-9f32-41e6-ad56-5627a5ba2bbd",
-      "checkedAt": "2026-12-11T02:37:47.311Z"
+      "requestId": "a82954ad-fca9-4761-84f5-fe69120f00a6",
+      "checkedAt": "2026-12-11T02:57:43.333Z"
     },
     {
       "stage": 8,
@@ -127,8 +127,8 @@
       "actual": "deny route_not_allowed",
       "result": "기대와 같음",
       "where": "로컬",
-      "requestId": "e8fc6925-b3e6-43b0-850e-c3f3a84bfd62",
-      "checkedAt": "2026-12-11T02:37:47.311Z"
+      "requestId": "f90eda37-d074-4815-8c82-adda5ad49252",
+      "checkedAt": "2026-12-11T02:57:43.333Z"
     },
     {
       "stage": 8,
@@ -138,8 +138,8 @@
       "actual": "deny route_not_allowed",
       "result": "기대와 같음",
       "where": "로컬",
-      "requestId": "d0b22ffe-2c60-4a3d-b46b-a100edd39d03",
-      "checkedAt": "2026-12-11T02:37:47.311Z"
+      "requestId": "36796a93-7235-45c0-bfff-3f7154f1a2b5",
+      "checkedAt": "2026-12-11T02:57:43.333Z"
     },
     {
       "stage": 8,
@@ -149,8 +149,8 @@
       "actual": "HTTP 404",
       "result": "기대와 같음",
       "where": "배포",
-      "requestId": "icn1::8wmfd-1796956667962-3276073d969d",
-      "checkedAt": "2026-12-11T02:37:47.325Z"
+      "requestId": "icn1::cdwhn-1796957863992-f5445d8a60ee",
+      "checkedAt": "2026-12-11T02:57:43.346Z"
     },
     {
       "stage": 9,
@@ -161,7 +161,7 @@
       "result": "기대와 같음",
       "where": "로컬",
       "requestId": "-",
-      "checkedAt": "2026-12-11T02:37:47.327Z"
+      "checkedAt": "2026-12-11T02:57:43.347Z"
     },
     {
       "stage": 9,
@@ -172,18 +172,18 @@
       "result": "기대와 같음",
       "where": "로컬",
       "requestId": "-",
-      "checkedAt": "2026-12-11T02:37:47.327Z"
+      "checkedAt": "2026-12-11T02:57:43.347Z"
     },
     {
       "stage": 10,
       "kind": "금지",
       "request": "POST /api/notes/942633a4-9c1a-4c82-b0fb-e78d2b06e1b9/restore",
       "expected": "HTTP 401",
-      "actual": "HTTP 401 AUTH_REQUIRED",
-      "result": "기대와 같음",
-      "where": "배포",
-      "requestId": "icn1::iad1::fjzph-1796956667979-9e4d3ac96f68",
-      "checkedAt": "2026-12-11T02:37:47.533Z"
+      "actual": "미실행 (쓰기 요청: 제출 묶음에서는 보내지 않음)",
+      "result": "미실행",
+      "where": "미실행",
+      "requestId": "-",
+      "checkedAt": "-"
     },
     {
       "stage": 10,
@@ -194,7 +194,7 @@
       "result": "기대와 같음",
       "where": "로컬",
       "requestId": "-",
-      "checkedAt": "2026-12-11T02:37:47.655Z"
+      "checkedAt": "2026-12-11T02:57:43.348Z"
     },
     {
       "stage": 10,
@@ -205,7 +205,7 @@
       "result": "기대와 같음",
       "where": "로컬",
       "requestId": "-",
-      "checkedAt": "2026-12-11T02:37:47.655Z"
+      "checkedAt": "2026-12-11T02:57:43.348Z"
     },
     {
       "stage": 11,
@@ -215,8 +215,8 @@
       "actual": "HTTP 200",
       "result": "기대와 같음",
       "where": "배포",
-      "requestId": "icn1::ljgtq-1796956668322-777ac79e8fa7",
-      "checkedAt": "2026-12-11T02:37:47.699Z"
+      "requestId": "icn1::cdwhn-1796957864006-ee95cc76052f",
+      "checkedAt": "2026-12-11T02:57:43.362Z"
     },
     {
       "stage": 11,
@@ -226,8 +226,8 @@
       "actual": "HTTP 401 AUTH_REQUIRED",
       "result": "기대와 같음",
       "where": "배포",
-      "requestId": "icn1::iad1::kwzqz-1796956668352-8b7c594549e0",
-      "checkedAt": "2026-12-11T02:37:47.909Z"
+      "requestId": "icn1::iad1::mnjmb-1796957864020-12ea32298079",
+      "checkedAt": "2026-12-11T02:57:43.576Z"
     },
     {
       "stage": 11,
@@ -238,7 +238,7 @@
       "result": "기대와 같음",
       "where": "로컬",
       "requestId": "-",
-      "checkedAt": "2026-12-11T02:37:47.912Z"
+      "checkedAt": "2026-12-11T02:57:43.587Z"
     },
     {
       "stage": 11,
@@ -249,7 +249,7 @@
       "result": "기대와 같음",
       "where": "로컬",
       "requestId": "-",
-      "checkedAt": "2026-12-11T02:37:47.912Z"
+      "checkedAt": "2026-12-11T02:57:43.588Z"
     },
     {
       "stage": 11,
@@ -260,7 +260,7 @@
       "result": "기대와 같음",
       "where": "로컬",
       "requestId": "-",
-      "checkedAt": "2026-12-11T02:37:47.912Z"
+      "checkedAt": "2026-12-11T02:57:43.588Z"
     },
     {
       "stage": 11,
@@ -271,7 +271,7 @@
       "result": "기대와 같음",
       "where": "로컬",
       "requestId": "-",
-      "checkedAt": "2026-12-11T02:37:47.913Z"
+      "checkedAt": "2026-12-11T02:57:43.589Z"
     },
     {
       "stage": 11,
@@ -282,7 +282,7 @@
       "result": "기대와 같음",
       "where": "로컬",
       "requestId": "-",
-      "checkedAt": "2026-12-11T02:37:47.913Z"
+      "checkedAt": "2026-12-11T02:57:43.589Z"
     },
     {
       "stage": 11,
@@ -293,7 +293,7 @@
       "result": "기대와 같음",
       "where": "로컬",
       "requestId": "-",
-      "checkedAt": "2026-12-11T02:37:47.913Z"
+      "checkedAt": "2026-12-11T02:57:43.589Z"
     },
     {
       "stage": 3,

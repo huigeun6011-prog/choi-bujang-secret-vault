@@ -196,7 +196,10 @@
 
 - 실행: `npm run ops:check -- --write`
 - 동작:
-  - 정상·금지 요청 30건을 실제로 보냅니다.
+  - 정상·금지 시험 30건을 실행합니다.
+  - 배포에는 GET·HEAD 요청만 보냅니다. 쓰기(POST) 2건은 제출 묶음과 같게 미실행으로 남깁니다.
+  - 배포 요청에는 점검 꼬리표 `alephEvidence: { caseId, requestKey: 'probe' }`를 붙입니다.
+  - 제출 묶음의 `ops_table_measured`와 화면 시험표 요약(`public/ops-results.json`)은 같은 방식으로 실행한 결과입니다.
   - `docs/OPS_RESULTS.md`와 `public/ops-results.json`에 기대 결과, 실제 결과, 요청 ID(Vercel `x-vercel-id`, Supabase `sb-request-id`), 확인 시각을 남깁니다.
   - 화면 아래 「1~11단계 시험표」는 이 파일을 그대로 보여 줍니다.
 - 실행 위치 구분:
@@ -208,6 +211,8 @@
   - 그래서 `npm run bundle`은 `node:fs`·`path`·`url`·`child_process`·`crypto`(sha256·`randomUUID`)만 씁니다.
   - 요청은 GET·HEAD만 보냅니다.
   - 쓰기(POST) 요청과 서명 함수가 필요한 점검은 `not_run`으로 남깁니다.
+  - 배포 요청을 보내지 않은 점검(로컬 가상 실행만 한 점검)의 `observed`도 `not_run`으로 시작합니다. 로컬 실행 결과는 그 뒤에 덧붙입니다.
+  - 실제로 보낸 요청에는 그 점검의 `attackId`를 꼬리표로 붙이고, 받은 HTTP 상태를 적습니다.
   - 같은 점검의 전체 실행 결과는 `npm run ops:check -- --write`로 만든 `docs/OPS_RESULTS.md`에 있습니다.
 - `npm run bundle`도 같은 시험을 다시 실행합니다. 연속 공격 세 묶음과 표 요약을 제출 묶음에 기록합니다:
   - `combo_anon_then_other_note`
@@ -231,7 +236,7 @@
 - **검사 커밋:** 심판이 검사하는 커밋은 제출 묶음의 `commit` 값(`npm run bundle`을 실행한 HEAD)입니다. 배포의 `/aleph.json`도 같은 커밋을 보여야 합니다.
 - **과거 실측 커밋:** 아래 기록은 그때의 커밋에서 실측한 것이며, 검사 커밋과 다를 수 있습니다.
   - 11단계 배포 수동 실측: `8a8b5f8`
-  - 12단계 시험표 `docs/OPS_RESULTS.md`: 배포 `2f529c4`
+  - 12단계 시험표 `docs/OPS_RESULTS.md`: 파일 머리의 「검사한 배포 커밋」을 봅니다.
 - **그 뒤에 바뀐 것:**
   - 제출 묶음이 심판 격리 환경에서 돌도록 점검 코드의 모듈 연결을 바꿨습니다.
   - 기기 서명 검증을 node:crypto에서 표준 WebCrypto로 옮겼습니다. 검사 규칙과 응답 코드는 같습니다.
