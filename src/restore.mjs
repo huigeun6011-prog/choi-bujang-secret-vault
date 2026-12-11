@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 
 // 10단계 복구 함수입니다. api/notes.js에서 분리해, 제출 묶음의 복구 연습이 로그인 검증기(node:net·jose) 없이 이 파일만 불러오게 했습니다.
-const config = JSON.parse(readFileSync(new URL('../aleph.config.json', import.meta.url), 'utf8'));
+// 불러올 때 파일을 읽지 않습니다. 복원 대상은 호출하는 쪽(api/notes.js)이 aleph.config.json의 restoreTarget을 넘깁니다.
 
 // 사본 검증용 내용 해시입니다. 메모 ID와 소유자는 따로 대조합니다.
 const contentHash = ({ title, content }) => createHash('sha256')
@@ -20,7 +19,7 @@ export async function saveVersion(db, noteId, ownerId, input, kind = 'write') {
 // 10단계 과제 조건: README와 aleph.config.json의 restoreTarget에 적은 시험 계정 B의 메모 한 건만 복원합니다.
 // 사전에 검증해 둔 사본에서 ID·소유자·내용 해시 세 값이 모두 맞는 행만 쓰며, 다른 메모와 사본 기록은 건드리지 않습니다.
 // shortcut: 복원 대상이 설정에 고정된 한 건뿐입니다. 실제 서비스라면 사용자별·버전별 복원이 필요합니다.
-export async function restoreNote(db, noteId, ownerId, response, target = config.restoreTarget) {
+export async function restoreNote(db, noteId, ownerId, response, target) {
   if (!target || noteId !== target.noteId || ownerId !== target.ownerId) {
     return response.status(404).json({ error: 'RESTORE_TARGET_ONLY' });
   }

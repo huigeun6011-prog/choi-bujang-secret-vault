@@ -3,14 +3,12 @@
 // - 로컬: 이 저장소의 판정기·탐지기·기기 관문·복구 함수를 가상 입력으로 실제 실행한 결과입니다.
 // - 미실행: 로그인 계정이나 승인 기기가 필요해 이 스크립트가 보내지 않은 요청입니다. 통과로 세지 않습니다.
 // 심판 판정이 아니며, 41종 공격 전체를 대신하지 않습니다. 메모 본문·토큰·비밀번호는 기록하지 않습니다.
-import * as nodeCrypto from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = resolve(import.meta.dirname, '..');
 const NIL = '00000000-0000-4000-8000-000000000000';
-const { createHash, randomUUID } = nodeCrypto;
 
 // writes: false이면 POST 요청을 보내지 않고 미실행으로 남깁니다(제출 묶음·심판 격리 환경은 GET·HEAD만 허용).
 export async function runOpsCheck(config, { writes = true } = {}) {
@@ -102,10 +100,10 @@ export async function runOpsCheck(config, { writes = true } = {}) {
   // 11단계: 설치형 앱과 기기 서명
   await live(11, '정상', '/manifest.webmanifest', 200);
   await live(11, '금지', '/api/device', 401);
-  const { deviceGate, signedText, signingAvailable } = await import('../src/device.mjs');
-  const canSign = signingAvailable();
-  const { privateKey, publicKey } = canSign ? nodeCrypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }) : { publicKey: { export: () => Buffer.alloc(0) } };
-  const sessionKey = publicKey.export({ format: 'der', type: 'spki' }).toString('base64url');
+  const { deviceGate, drillSigner } = await import('../src/device.mjs');
+  const signer = await drillSigner();
+  const canSign = Boolean(signer);
+  const sessionKey = signer?.sessionKey ?? '';
   const gateDb = (approved, revoked = false) => ({ from(name) {
     const row = name === 'device_sessions'
       ? { device_id: 'abcdef0123456789', owner_id: 'u', session_key: sessionKey, expires_at: new Date(Date.now() + 60000).toISOString() }
@@ -116,7 +114,7 @@ export async function runOpsCheck(config, { writes = true } = {}) {
   const req = { method: 'PUT', path: `/api/notes/${NIL}`, bodyText: '{"title":"가상","body":"원래"}' };
   const time = String(Date.now());
   const headers = { 'x-device-session': randomUUID(), 'x-device-time': time,
-    'x-device-signature': !canSign ? 'x' : nodeCrypto.sign('sha256', Buffer.from(signedText({ ...req, time })), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url') };
+    'x-device-signature': canSign ? await signer.sign({ ...req, time }) : 'x' };
   const gate = async (kind, label, h, r, want, approved = true, revoked = false) => {
     // 미승인·회수 기기는 서명 검증 전에 거부되므로 서명 함수 없이도 실행합니다.
     if (h['x-device-signature'] && !canSign && approved && !revoked) return add(11, kind, label, want, false, '미실행 (격리 환경에 서명 함수 없음)', '미실행');
@@ -149,6 +147,7 @@ export const summarize = (rows) => ({
 });
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
   const config = JSON.parse(readFileSync(resolve(root, 'aleph.config.json'), 'utf8'));
   const rows = await runOpsCheck(config);
   const s = summarize(rows);

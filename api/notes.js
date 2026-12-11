@@ -89,7 +89,7 @@ export default async function handler(request, response) {
       method: request.method, path: notesPath(noteId, restore), bodyText: bodyTextOf(request.body),
     });
     if (deviceError) return response.status(403).json({ error: deviceError });
-    if (restore) return await restoreNote(db, noteId, principal.userId, response);
+    if (restore) return await restoreNote(db, noteId, principal.userId, response, config.restoreTarget);
 
     const notes = db.from('notes');
     if (request.method === 'POST') {

@@ -71,7 +71,7 @@ test('다른 키 서명·오래된 서명·미승인·회수·만료·다른 사
   assert.equal(await deviceGate(db, headersFor(base), 'user-2', base), 'DEVICE_SESSION_EXPIRED');
 });
 
-test('WebAuthn 확인: 임시 키를 담은 challenge와 사이트·출처가 맞아야 함', () => {
+test('WebAuthn 확인: 임시 키를 담은 challenge와 사이트·출처가 맞아야 함', async () => {
   const device = newKey();
   const origin = 'https://vault.test';
   const challenge = challengeFor('aleph-device-bind', session.spki, '1765400000000');
@@ -82,12 +82,12 @@ test('WebAuthn 확인: 임시 키를 담은 challenge와 사이트·출처가 �
     signature: sign('sha256', Buffer.concat([authData, sha(cd)]), device.privateKey).toString('base64url'),
     challenge, origin, rpId: 'vault.test',
   });
-  assert.deepEqual(verifyAssertion(assertion(clientData())), { signCount: 5 });
-  assert.equal(verifyAssertion(assertion(clientData('https://evil.test'))), null);
-  assert.equal(verifyAssertion(assertion(clientData(origin, challengeFor('aleph-device-bind', newKey().spki, '1765400000000')))), null);
+  assert.deepEqual(await verifyAssertion(assertion(clientData())), { signCount: 5 });
+  assert.equal(await verifyAssertion(assertion(clientData('https://evil.test'))), null);
+  assert.equal(await verifyAssertion(assertion(clientData(origin, challengeFor('aleph-device-bind', newKey().spki, '1765400000000')))), null);
   assert.match(deviceIdOf(device.spki), /^[0-9a-f]{16}$/u);
 });
 
-test('서명 형식 검사', () => {
-  assert.equal(verifyRequestSignature({ ...base, time: String(Date.now()), signature: 'x', sessionKey: session.spki }), 'DEVICE_SIGNATURE_INVALID');
+test('서명 형식 검사', async () => {
+  assert.equal(await verifyRequestSignature({ ...base, time: String(Date.now()), signature: 'x', sessionKey: session.spki }), 'DEVICE_SIGNATURE_INVALID');
 });

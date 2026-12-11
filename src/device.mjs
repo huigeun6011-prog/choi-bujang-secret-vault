@@ -1,6 +1,4 @@
-import * as nodeCrypto from 'node:crypto';
-
-const { createHash } = nodeCrypto;
+import { createHash } from 'node:crypto';
 
 // 11단계 기기 승인과 요청 서명 검사입니다.
 // 기기 키는 브라우저 저장소가 아니라 WebAuthn 인증기(Windows Hello·패스키 등) 안에 있습니다.
@@ -15,15 +13,49 @@ const sha256 = (data) => createHash('sha256').update(data).digest();
 const fresh = (time, now, maxAge) => typeof time === 'string' && /^\d{13}$/u.test(time)
   && Math.abs(now - Number(time)) <= maxAge;
 
-// P-256 공개키(SPKI, base64url)만 받습니다.
-export function p256Key(value) {
-  if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{80,200}$/u.test(value)) return null;
+// 서명 검증은 표준 WebCrypto(globalThis.crypto.subtle)로 합니다. node:crypto에서는 sha256만 씁니다.
+// 서명 함수가 없는 격리 환경에서는 검증을 통과시키지 않고(실패로 닫음) 점검 쪽에서 not_run으로 남깁니다.
+const ECDSA = { name: 'ECDSA', namedCurve: 'P-256' };
+const ECDSA_SHA256 = { name: 'ECDSA', hash: 'SHA-256' };
+export const subtleCrypto = () => {
   try {
-    const key = nodeCrypto.createPublicKey({ key: b64u(value), format: 'der', type: 'spki' });
-    return key.asymmetricKeyDetails?.namedCurve === 'prime256v1' ? key : null;
+    const subtle = globalThis.crypto?.subtle;
+    return subtle && typeof subtle.verify === 'function' && typeof subtle.importKey === 'function' ? subtle : null;
   } catch {
     return null;
   }
+};
+export const signingAvailable = () => Boolean(subtleCrypto());
+
+// P-256 공개키(SPKI, base64url)만 받습니다. 다른 곡선이나 형식이면 null입니다.
+export async function p256Key(value) {
+  const subtle = subtleCrypto();
+  if (!subtle || typeof value !== 'string' || !/^[A-Za-z0-9_-]{80,200}$/u.test(value)) return null;
+  try {
+    return await subtle.importKey('spki', b64u(value), ECDSA, false, ['verify']);
+  } catch {
+    return null;
+  }
+}
+
+// WebAuthn ES256 서명은 DER(SEQUENCE{r,s})이고 WebCrypto는 r||s 64바이트를 받으므로 바꿉니다.
+function derToRaw(der) {
+  if (der.length < 8 || der[0] !== 0x30) return null;
+  let i = der[1] & 0x80 ? 2 + (der[1] & 0x7f) : 2;
+  const part = () => {
+    if (der[i] !== 0x02) return null;
+    const len = der[i + 1];
+    let v = der.subarray(i + 2, i + 2 + len);
+    i += 2 + len;
+    while (v.length > 32 && v[0] === 0) v = v.subarray(1);
+    if (!v.length || v.length > 32) return null;
+    const out = Buffer.alloc(32);
+    v.copy(out, 32 - v.length);
+    return out;
+  };
+  const r = part();
+  const s = part();
+  return r && s && i === der.length ? Buffer.concat([r, s]) : null;
 }
 
 // 기기 ID는 계약의 deviceId 형식(16자리 소문자 16진수)에 맞춘 공개키 지문입니다. 개인키가 아닙니다.
@@ -43,14 +75,18 @@ export function bodyTextOf(body) {
   return typeof body === 'object' && !Object.keys(body).length ? '' : JSON.stringify(body);
 }
 
-export function verifyRequestSignature({ method, path, bodyText, time, signature, sessionKey, now = Date.now() }) {
+export async function verifyRequestSignature({ method, path, bodyText, time, signature, sessionKey, now = Date.now() }) {
   if (!time || !signature) return 'DEVICE_SIGNATURE_REQUIRED';
   if (!fresh(time, now, SIGNATURE_MAX_SKEW_MS)) return 'DEVICE_SIGNATURE_EXPIRED';
-  const key = p256Key(sessionKey);
-  if (!key || typeof signature !== 'string' || !/^[A-Za-z0-9_-]{86}$/u.test(signature)) return 'DEVICE_SIGNATURE_INVALID';
-  const ok = nodeCrypto.verify('sha256', Buffer.from(signedText({ method, path, time, bodyText })),
-    { key, dsaEncoding: 'ieee-p1363' }, b64u(signature));
-  return ok ? null : 'DEVICE_SIGNATURE_INVALID';
+  if (typeof signature !== 'string' || !/^[A-Za-z0-9_-]{86}$/u.test(signature)) return 'DEVICE_SIGNATURE_INVALID';
+  const key = await p256Key(sessionKey);
+  if (!key) return 'DEVICE_SIGNATURE_INVALID';
+  try {
+    const ok = await subtleCrypto().verify(ECDSA_SHA256, key, b64u(signature), Buffer.from(signedText({ method, path, time, bodyText })));
+    return ok ? null : 'DEVICE_SIGNATURE_INVALID';
+  } catch {
+    return 'DEVICE_SIGNATURE_INVALID';
+  }
 }
 
 export function checkClientData(clientDataJSON, { type, challenge, origin }) {
@@ -70,23 +106,35 @@ export function checkAuthenticatorData(authenticatorData, rpId) {
   return { signCount: data.readUInt32BE(33) };
 }
 
-export function verifyAssertion({ publicKey, clientDataJSON, authenticatorData, signature, challenge, origin, rpId }) {
-  const key = p256Key(publicKey);
+export async function verifyAssertion({ publicKey, clientDataJSON, authenticatorData, signature, challenge, origin, rpId }) {
+  const key = await p256Key(publicKey);
   if (!key || typeof signature !== 'string' || typeof clientDataJSON !== 'string'
       || !checkClientData(clientDataJSON, { type: 'webauthn.get', challenge, origin })) return null;
   const auth = checkAuthenticatorData(authenticatorData, rpId);
   if (!auth) return null;
   const signed = Buffer.concat([b64u(authenticatorData), sha256(b64u(clientDataJSON))]);
+  const raw = derToRaw(b64u(signature));
+  if (!raw) return null;
   try {
-    return nodeCrypto.verify('sha256', signed, key, b64u(signature)) ? auth : null;
+    return await subtleCrypto().verify(ECDSA_SHA256, key, raw, signed) ? auth : null;
   } catch {
     return null;
   }
 }
 
-// 심판의 격리 환경처럼 서명 함수가 없는 곳에서는 서명 점검을 미실행으로 남깁니다. 실제 서버(Node)에는 항상 있습니다.
-export const signingAvailable = () => ['generateKeyPairSync', 'sign', 'verify', 'createPublicKey']
-  .every(name => typeof nodeCrypto[name] === 'function');
+// 점검용 가상 기기 서명기: WebCrypto로 임시 키를 만들어 서버와 같은 형식으로 서명합니다. 실제 기기 키가 아닙니다.
+export async function drillSigner() {
+  const subtle = subtleCrypto();
+  if (!subtle || typeof subtle.generateKey !== 'function' || typeof subtle.sign !== 'function') return null;
+  try {
+    const pair = await subtle.generateKey(ECDSA, true, ['sign', 'verify']);
+    const sessionKey = Buffer.from(await subtle.exportKey('spki', pair.publicKey)).toString('base64url');
+    return { sessionKey, sign: async (request) => Buffer.from(await subtle.sign(ECDSA_SHA256, pair.privateKey,
+      Buffer.from(signedText(request)))).toString('base64url') };
+  } catch {
+    return null;
+  }
+}
 
 export const appIdentity = (publicAppUrl) => {
   const url = new URL(publicAppUrl);

@@ -45,7 +45,7 @@ export async function deviceHandler(request, response, getServices) {
     const body = request.body ?? {};
     if (body.action === 'register') {
       const { time, credentialId, publicKey, publicKeyAlgorithm, clientDataJSON, authenticatorData } = body;
-      if (!bindIsFresh(time) || publicKeyAlgorithm !== -7 || !p256Key(publicKey)
+      if (!bindIsFresh(time) || publicKeyAlgorithm !== -7 || !(await p256Key(publicKey))
           || typeof credentialId !== 'string' || !credentialPattern.test(credentialId)
           || typeof clientDataJSON !== 'string'
           || !checkClientData(clientDataJSON, { type: 'webauthn.create', challenge: challengeFor('aleph-device-register', time), origin })) {
@@ -65,7 +65,7 @@ export async function deviceHandler(request, response, getServices) {
 
     if (body.action === 'bind') {
       const { time, credentialId, sessionKey, clientDataJSON, authenticatorData, signature } = body;
-      if (!bindIsFresh(time) || !p256Key(sessionKey) || typeof credentialId !== 'string'
+      if (!bindIsFresh(time) || !(await p256Key(sessionKey)) || typeof credentialId !== 'string'
           || !credentialPattern.test(credentialId)) {
         return response.status(400).json({ error: 'INVALID_BIND' });
       }
@@ -74,7 +74,7 @@ export async function deviceHandler(request, response, getServices) {
         .eq('credential_id', credentialId).eq('owner_id', principal.userId).maybeSingle();
       if (error) return response.status(503).json({ error: 'DEVICES_UNAVAILABLE' });
       if (!device) return response.status(404).json({ error: 'DEVICE_UNKNOWN' });
-      const auth = verifyAssertion({
+      const auth = await verifyAssertion({
         publicKey: device.public_key, clientDataJSON, authenticatorData, signature, origin, rpId,
         challenge: challengeFor('aleph-device-bind', sessionKey, time),
       });
