@@ -87,32 +87,21 @@ export async function runAttackChecks(config) {
         expected: '검증한 정책 사본의 해시가 맞고 현재 운영 정책과 같음',
         observed: observed.slice(0, 300),
       });
-      // 복구 뒤 재시험: 시험 정책에서 기기 규칙을 일부러 끈 판정기와 검증한 사본으로 되돌린 판정기를 각각 실제로 불러
-      // 같은 가상 요청을 다시 보냅니다. 운영 파일은 건드리지 않고 임시 폴더만 씁니다.
-      const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
-      const { join } = await import('node:path');
-      const { fileURLToPath, pathToFileURL } = await import('node:url');
+      // 복구 뒤 재시험: 기기 규칙을 끈 변조 판정기와 검증한 사본으로 되돌린 판정기에 같은 가상 요청을 다시 보냅니다.
+      // 심판은 커밋에 있는 파일만 불러올 수 있으므로 코드를 새로 만들어 불러오지 않습니다.
+      // - 변조 판정기: 기기 확인을 끈 상태를 흉내 내려고 모든 요청의 deviceRegistered를 true로 바꿔 커밋된 판정기에 넣습니다.
+      // - 되돌린 판정기: 정책 사본의 src/decider.mjs 해시가 커밋된 src/decider.mjs와 같을 때만 커밋된 판정기를 그대로 씁니다.
       const { checkDecider } = await import('../scripts/decider-test.mjs');
-      // 격리 환경에서 쓸 수 있는 node:fs만으로 저장소 안 임시 폴더를 만들고 끝나면 지웁니다.
-      const dir = mkdtempSync(join(fileURLToPath(new URL('..', import.meta.url)), '.aleph-restore-'));
+      const decider = await import('./decider.mjs');
       let retest;
       try {
-        const verified = verifiedBackup().files['src/decider.mjs'];
-        const tampered = verified.replace('if (request.deviceRegistered !== true) {', 'if (false) {');
-        const runWith = async (name, text) => {
-          const file = join(dir, `${name}.mjs`);
-          writeFileSync(file, text, 'utf8');
-          const mod = await import(pathToFileURL(file).href);
-          return checkDecider({ decide: mod.decide, ruleIds: mod.RULE_IDS });
-        };
-        const before = await runWith('tampered', tampered);
-        const after = await runWith('restored', verified);
+        const same = !policyDiff(verifiedBackup().files, livePolicy()).some(change => change.path === 'src/decider.mjs');
         const summary = results => results.map(item => `${item.name} ${item.passed ? '통과' : '실패'}`).join('·');
-        retest = `변조 정책: ${summary(before)} / 사본으로 되돌린 정책: ${summary(after)}`;
+        const before = await checkDecider({ decide: request => decider.decide({ ...request, deviceRegistered: true }), ruleIds: decider.RULE_IDS });
+        const after = same ? summary(await checkDecider({ decide: decider.decide, ruleIds: decider.RULE_IDS })) : 'not_run(사본과 현재 판정기가 다름)';
+        retest = `변조 정책: ${summary(before)} / 사본으로 되돌린 정책: ${after}`;
       } catch (error) {
         retest = `중단: ${error.message}`;
-      } finally {
-        rmSync(dir, { recursive: true, force: true });
       }
       attempts.push({
         attackId: 'post_restore_retest',
