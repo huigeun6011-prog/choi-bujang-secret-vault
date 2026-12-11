@@ -123,6 +123,56 @@ export async function runAttackChecks(config) {
         expected: '기기 규칙을 끈 변조 정책은 미등록 기기 요청을 막지 못하고, 사본으로 되돌린 정책은 정상 요청 허용·금지 요청 거부',
         observed: retest.slice(0, 300),
       });
+      // 복구 연습: 실제 api/notes.js의 복구 함수를 메모리 안의 가상 사본 한 건으로 실행합니다. 메모 본문은 저장소에 없으므로
+      // 시험 계정 B의 실제 메모 대신 같은 모양의 가상 값을 씁니다.
+      const { restoreNote } = await import('../api/notes.js');
+      const { createHash } = await import('node:crypto');
+      const sha = (title, content) => createHash('sha256').update(JSON.stringify([title, content])).digest('hex');
+      const drillTarget = { noteId: 'drill-note', ownerId: 'drill-owner-b', contentSha256: sha('가상 메모', '원본') };
+      const tables = {
+        notes: [{ note_id: 'drill-note', owner_id: 'drill-owner-b', title: '가상 메모', content: '변조됨' },
+          { note_id: 'drill-other', owner_id: 'drill-owner-a', title: '다른 메모', content: '그대로' }],
+        notes_backup: [{ version_id: 1, note_id: 'drill-note', owner_id: 'drill-owner-b', title: '가상 메모',
+          content: '원본', content_sha256: drillTarget.contentSha256, kind: 'write' }],
+      };
+      const fakeDb = { from(name) {
+        const filters = {}; let op = 'select'; let payload;
+        const rows = () => tables[name].filter(row => Object.entries(filters).every(([k, v]) => row[k] === v));
+        const query = { select: () => query, limit: () => query, order: () => query,
+          eq: (k, v) => { filters[k] = v; return query; },
+          update: (p) => { op = 'update'; payload = p; return query; },
+          insert: (p) => { tables[name].push({ ...p }); return Promise.resolve({ error: null }); },
+          maybeSingle: () => Promise.resolve({ data: rows()[0] ?? null, error: null }),
+          then: (resolve, reject) => { if (op === 'update') rows().forEach(row => Object.assign(row, payload));
+            return Promise.resolve({ error: null }).then(resolve, reject); } };
+        return query;
+      } };
+      const drillResponse = { code: 0, body: null, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
+      await restoreNote(fakeDb, 'drill-note', 'drill-owner-b', drillResponse, drillTarget);
+      const restoredRow = tables.notes.find(n => n.note_id === 'drill-note');
+      const same = drillResponse.body?.id === drillTarget.noteId && drillResponse.body?.ownerId === drillTarget.ownerId
+        && sha(restoredRow.title, restoredRow.content) === drillTarget.contentSha256;
+      const otherKept = tables.notes.find(n => n.note_id === 'drill-other').content === '그대로';
+      attempts.push({
+        attackId: 'restore_target_drill',
+        expected: '로컬 가상 사본 한 건을 변조한 뒤 복구하면 ID·소유자·내용 해시가 사본과 같고 다른 메모와 사본은 그대로',
+        observed: `HTTP ${drillResponse.code}, ID·소유자·내용 해시 ${same ? '일치' : '불일치'}, 다른 메모 ${otherKept ? '유지' : '변경됨'}, 사본 기록 ${tables.notes_backup.length}행(원본 사본 ${tables.notes_backup[0].content === '원본' ? '그대로' : '변경됨'})`,
+      });
+      // 복구 뒤 배포 재시험: 1~9단계에서 막던 비로그인 요청과 정상 첫 화면을 실제 배포에 다시 보냅니다. 로그인한 요청은 미실행입니다.
+      const probe = async (path, init) => {
+        const r = await fetch(new URL(path, app), { redirect: 'manual', signal: AbortSignal.timeout(10000), ...init });
+        return r.status;
+      };
+      const home = await probe('/');
+      const staticNotes = await probe('/data.json');
+      const anonNotes = await probe('/api/notes');
+      const anonItem = await probe(`/api/notes/${config.restoreTarget?.noteId ?? '00000000-0000-4000-8000-000000000000'}`);
+      const anonRestore = await probe(`/api/notes/${config.restoreTarget?.noteId ?? '00000000-0000-4000-8000-000000000000'}/restore`, { method: 'POST' });
+      attempts.push({
+        attackId: 'post_restore_live_retest',
+        expected: '복구 뒤 배포에서 정상 첫 화면 200, 공개 자료 파일 404, 비로그인 메모 목록·복원 대상 조회·복구 요청 401',
+        observed: `첫 화면 ${home}, /data.json ${staticNotes}, 비로그인 목록 ${anonNotes}, 비로그인 복원 대상 조회 ${anonItem}, 비로그인 복구 ${anonRestore}`,
+      });
     }
     return attempts;
   }

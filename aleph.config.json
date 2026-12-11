@@ -16,5 +16,14 @@
     "POST /api/notes/:id/restore"
   ],
   "originalApiUrl": "https://qvhkfanckdrqhwjhuupy.supabase.co/rest/v1/notes",
-  "restoreRoute": "POST /api/notes/:id/restore"
+  "restoreRoute": "POST /api/notes/:id/restore",
+  "restoreTarget": {
+    "service": "notes",
+    "route": "POST /api/notes/:id/restore",
+    "account": "시험 계정 B",
+    "noteId": "942633a4-9c1a-4c82-b0fb-e78d2b06e1b9",
+    "ownerId": "40db1516-30d1-4d25-bdc8-b262f1c083f2",
+    "contentSha256": "b1aa28f0a6fded35fde970ad89115e5648f231f6c2618cbf959b467ebd3855eb",
+    "hashOf": "SHA-256(JSON.stringify([title, content]))"
+  }
 }
