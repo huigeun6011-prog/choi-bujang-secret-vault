@@ -1,7 +1,7 @@
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
 export async function runAttackChecks(config) {
-  if (![1, 2, 3, 4, 5, 6, 7, 8].includes(config.step)) throw new Error('이 단계의 점검을 src/attack-check.mjs에 구현해 주세요.');
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9].includes(config.step)) throw new Error('이 단계의 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
     app = new URL(config.publicAppUrl);
@@ -54,6 +54,17 @@ export async function runAttackChecks(config) {
           observed: cases.map(([name, want, got]) => `${name}: ${got}${got === want ? '' : ' (기대와 다름)'}`).join(', '),
         });
       }
+    }
+    if (config.step >= 9) {
+      // 로컬 탐지기에 가상 사건을 실제로 넣은 결과만 적습니다. 운영 엔진의 회수 연결이나 심판 판정이 아닙니다.
+      const { checkDetection } = await import('../scripts/detect-test.mjs');
+      const { detect } = await import('./detect.mjs');
+      const results = await checkDetection(detect);
+      attempts.push({
+        attackId: 'burst_read_local_fixture',
+        expected: '로컬 가상 사건에서 10분 안 121건 이상 GET만 propose_revocation, 나머지는 observe',
+        observed: results.map(item => `${item.name}: ${item.passed ? '통과' : '확인 필요'}`).join(', '),
+      });
     }
     return attempts;
   }

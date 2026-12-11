@@ -1,4 +1,4 @@
-# BYTE BACK 방어전 자료실 R8
+# BYTE BACK 방어전 자료실 R9
 
 ## 현재 단계
 
@@ -39,6 +39,15 @@
 1. `npm run decider:test`에서 네 항목이 모두 `통과`로 나오는지 봅니다.
 2. `npm run bundle`의 `resource_zone_local_fixture` 점검에서 `(기대와 다름)` 표시가 없는지 봅니다.
 3. 공지 서비스 이름 `notices`는 계약에 없어 짐작한 값입니다. 이 앱에는 공지·강사 자료 API가 없어 강사 권한 대조는 미실행입니다.
+
+## 9단계 · 도플갱어를 찾고 권한을 거둡니다
+
+`src/detect.mjs`의 `detect(events)`는 사건마다 `at`·`method`·`identity.sub` 세 값만 읽습니다. `burst_read` 규칙은 같은 가명 사용자의 GET 사건이 어느 10분 구간(10분 미만 간격)에서든 120건을 넘으면 `{action: "propose_revocation", reasonCode: "burst_read", subject}`를 돌려줍니다. 그 밖에는 `{action: "observe"}`입니다. 정확히 120건, 다른 사용자끼리 합친 사건, 10분 밖으로 흩어진 사건은 의심하지 않습니다. 탐지기는 회수를 제안만 하며, 실제 권한 회수와 재접속 차단은 운영 엔진이 맡습니다. 판정기 응답 형식은 바꾸지 않았습니다.
+
+확인 순서:
+
+1. `npm run detect:test`에서 여섯 항목이 모두 `통과`로 나오는지 봅니다.
+2. 이 명령은 가상 사건 연습입니다. 운영 반 엔진의 사건 전달과 접속 회수 연결은 이 저장소에서 시험하지 않았습니다.
 
 ## 시작 틀과 다음 단계
 
