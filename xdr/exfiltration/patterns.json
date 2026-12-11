@@ -1,0 +1,17 @@
+[
+  {
+    "name": "large_transfer_new_destination",
+    "condition": "외부 목적지(dstip)로 50MB 이상이 나가거나 같은 목적지로 10MB 이상 전송이 5번 이상 반복된다.",
+    "evidence": "MITRE ATT&CK T1048(다른 프로토콜로 유출)·T1041(명령 통로로 유출)의 대량 반출 형태다."
+  },
+  {
+    "name": "off_hours_archive_exfiltration",
+    "condition": "경보 설명이 수업·업무 시간 밖의 압축 파일 반출을 가리킨다.",
+    "evidence": "자료를 묶어 사람이 없는 시간에 내보내는 것은 MITRE ATT&CK T1048 유출의 전형적 형태다."
+  },
+  {
+    "name": "command_channel_transfer",
+    "condition": "T1041 경보 설명이 명령 통로로 파일·자료 이름이 나간다고 가리킨다.",
+    "evidence": "MITRE ATT&CK T1041(명령 통로로 유출) 형태다."
+  }
+]

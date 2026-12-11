@@ -14,7 +14,8 @@
     "detect:test": "node scripts/detect-test.mjs",
     "ops:check": "node scripts/ops-report.mjs",
     "fixture:7": "node scripts/fixture-7.mjs",
-    "xdr:run": "node scripts/xdr-run.mjs"
+    "xdr:run": "node scripts/xdr-run.mjs",
+    "test:xdr": "node --test test/xdr-run.test.mjs test/xdr-modules.test.mjs"
   },
   "engines": {
     "node": ">=22"
