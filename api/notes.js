@@ -3,13 +3,15 @@ import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 import { createLoginVerifier } from '../src/verify-login.mjs';
 import { getSessionCookies, isAppOrigin } from '../src/session-cookies.mjs';
+import { bodyTextOf, deviceGate, notesPath } from '../src/device.mjs';
+import { deviceHandler } from '../src/device-api.mjs';
 
 const config = JSON.parse(readFileSync(new URL('../aleph.config.json', import.meta.url), 'utf8'));
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const fields = 'id:note_id,title,body:content';
 let services;
 
-function getServices() {
+export function getServices() {
   if (services) return services;
   const url = process.env.SUPABASE_URL?.trim();
   const key = process.env.SUPABASE_SECRET_KEY?.trim();
@@ -79,6 +81,8 @@ function noteInput(body) {
 
 export default async function handler(request, response) {
   response.setHeader('Cache-Control', 'no-store');
+  // vercel.json이 /api/device를 device=1로 넘깁니다. 시작 틀의 서버 함수 목록을 늘리지 않으려고 같은 함수에서 처리합니다.
+  if (request.query?.device !== undefined) return deviceHandler(request, response, getServices);
   const bearer = request.headers?.authorization;
   const { access } = getSessionCookies(request);
   const auth = bearer || (access && `Bearer ${access}`);
@@ -107,6 +111,11 @@ export default async function handler(request, response) {
       response.setHeader('Allow', allowed.join(', '));
       return response.status(405).json({ error: 'METHOD_NOT_ALLOWED' });
     }
+    // 11단계: 승인된 기기가 이 요청 그대로(방법·경로·본문)에 서명했을 때만 자료에 닿습니다.
+    const deviceError = await deviceGate(db, request.headers, principal.userId, {
+      method: request.method, path: notesPath(noteId, restore), bodyText: bodyTextOf(request.body),
+    });
+    if (deviceError) return response.status(403).json({ error: deviceError });
     if (restore) return await restoreNote(db, noteId, principal.userId, response);
 
     const notes = db.from('notes');

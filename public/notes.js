@@ -1,4 +1,14 @@
+import {
+  bindDevice, clearDeviceSession, deviceStatus, hasDeviceSession, registerDevice, signedHeaders, webauthnAvailable,
+} from './device.js';
+
 const login = document.querySelector('#login');
+const device = document.querySelector('#device');
+const deviceState = document.querySelector('#device-state');
+const deviceList = document.querySelector('#device-list');
+const deviceBind = document.querySelector('#device-bind');
+const deviceRegister = document.querySelector('#device-register');
+const deviceLogout = document.querySelector('#device-logout');
 const workspace = document.querySelector('#workspace');
 const editor = document.querySelector('#editor');
 const list = document.querySelector('#notes');
@@ -24,13 +34,28 @@ function refreshSession() {
   return rotation;
 }
 
+class DeviceRequired extends Error {}
+
 async function api(path = '', method = 'GET', data) {
-  const request = () => fetch(`/api/notes${path}`, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: data === undefined ? undefined : JSON.stringify(data),
-  });
-  let response = await request();
+  const body = data === undefined ? '' : JSON.stringify(data);
+  const request = async () => {
+    // 11단계: 기기 세션 없이 보호 요청을 보내지 않습니다. 서명은 요청마다 새로 만듭니다.
+    const signed = await signedHeaders(method, `/api/notes${path}`, body);
+    if (!signed) throw new DeviceRequired('기기 확인이 필요합니다.');
+    return fetch(`/api/notes${path}`, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json', ...signed } : signed,
+      body: body || undefined,
+    });
+  };
+  let response;
+  try {
+    response = await request();
+  } catch (error) {
+    if (!(error instanceof DeviceRequired)) throw error;
+    await showDevice('기기 확인 시간이 지났습니다. 다시 확인해 주세요.');
+    return null;
+  }
   if (response.status === 401) {
     const renewed = await refreshSession();
     if (renewed.ok) response = await request();
@@ -39,6 +64,14 @@ async function api(path = '', method = 'GET', data) {
   if (response.status === 401) {
     setSignedIn(false);
     return null;
+  }
+  if (response.status === 403) {
+    const reason = (await response.clone().json().catch(() => ({}))).error ?? '';
+    if (reason.startsWith('DEVICE_')) {
+      clearDeviceSession();
+      await showDevice('기기 확인이 다시 필요합니다.');
+      return null;
+    }
   }
   if (response.status === 404) throw new Error('이 메모를 찾을 수 없습니다.');
   if (!response.ok) throw new Error('메모 요청을 처리할 수 없습니다.');
@@ -66,11 +99,60 @@ async function busy(control, action) {
   finally { control.disabled = false; }
 }
 
+const stateText = { pending: '승인 대기', approved: '승인됨', revoked: '회수됨' };
+
+// 승인 전 화면: 자료를 요청하지 않고 기기 상태만 보여 줍니다.
+async function showDevice(message) {
+  clearDeviceSession();
+  workspace.hidden = true;
+  list.replaceChildren();
+  resetEditor();
+  const info = await deviceStatus();
+  if (!info) return setSignedIn(false);
+  signedIn = true;
+  login.hidden = true;
+  device.hidden = false;
+  status.textContent = '';
+  deviceList.replaceChildren(...info.devices.map(item => {
+    const row = document.createElement('li');
+    row.textContent = `기기 ${item.deviceId} · ${stateText[item.state] ?? item.state}`;
+    return row;
+  }));
+  deviceBind.hidden = !info.credentialIds.length;
+  deviceBind.onclick = () => busy(deviceBind, async () => {
+    let result;
+    try { result = await bindDevice(info.credentialIds); } catch {
+      throw new Error('이 기기에 등록된 인증 키가 없거나 확인을 취소했습니다. 처음이라면 등록 요청을 보내 주세요.');
+    }
+    if (result.status === 200) return openWorkspace();
+    if (result.data.error === 'DEVICE_PENDING') throw new Error(`기기 ${result.data.deviceId}는 아직 승인 대기입니다. 관리자 승인 뒤 다시 확인해 주세요.`);
+    if (result.data.error === 'DEVICE_REVOKED') throw new Error(`기기 ${result.data.deviceId}는 승인이 회수되었습니다.`);
+    throw new Error('기기를 확인하지 못했습니다.');
+  });
+  deviceState.textContent = message ?? (!webauthnAvailable()
+    ? '이 브라우저는 기기 인증(WebAuthn)을 지원하지 않아 자료실을 열 수 없습니다.'
+    : info.credentialIds.length ? '등록한 기기라면 "이 기기로 확인"을 눌러 주세요.' : '등록된 기기가 없습니다. 이 기기 등록을 요청해 주세요.');
+}
+
+async function openWorkspace() {
+  device.hidden = true;
+  workspace.hidden = false;
+  await loadNotes();
+}
+
+deviceRegister.addEventListener('click', () => busy(deviceRegister, async () => {
+  let result;
+  try { result = await registerDevice(); } catch { throw new Error('기기 등록을 취소했거나 이 기기에서 만들 수 없습니다.'); }
+  if (result.status === 409) throw new Error('이 인증 키는 이미 등록되어 있습니다.');
+  if (result.status !== 201) throw new Error('기기 등록 요청을 보내지 못했습니다.');
+  await showDevice(`기기 ${result.data.deviceId}를 승인 대기로 등록했습니다. 관리자가 승인하기 전에는 자료가 열리지 않습니다.`);
+}));
+
 async function loadNotes() {
   const request = ++refresh;
   const notes = await api();
   if (request !== refresh || notes === null) return;
-  setSignedIn(true);
+  if (!hasDeviceSession()) return;
   list.replaceChildren(...notes.map(note => {
     const item = document.createElement('li');
     const title = document.createElement('strong');
@@ -105,9 +187,11 @@ async function loadNotes() {
 function setSignedIn(value) {
   signedIn = value;
   login.hidden = value;
-  workspace.hidden = !value;
+  workspace.hidden = !value || !hasDeviceSession();
+  device.hidden = true;
   status.textContent = value ? '' : '가상 메모를 보려면 로그인해 주세요.';
   if (!value) {
+    clearDeviceSession();
     refresh++;
     list.replaceChildren();
     resetEditor();
@@ -122,16 +206,18 @@ login.addEventListener('submit', event => {
     const response = await sessionRequest('POST', credentials);
     if (!response.ok) throw new Error(response.status === 401
       ? '이메일이나 비밀번호를 확인해 주세요.' : '로그인에 실패했습니다. 잠시 후 다시 시도해 주세요.');
-    await loadNotes();
+    await showDevice();
   });
 });
 
-logout.addEventListener('click', () => busy(logout, async () => {
+async function signOut() {
   if (rotation) await rotation.catch(() => {});
   const response = await sessionRequest('DELETE');
   if (!response.ok) throw new Error('로그아웃에 실패했습니다. 다시 시도해 주세요.');
   setSignedIn(false);
-}));
+}
+logout.addEventListener('click', () => busy(logout, signOut));
+deviceLogout.addEventListener('click', () => busy(deviceLogout, signOut));
 
 editor.addEventListener('submit', event => {
   event.preventDefault();
@@ -148,7 +234,21 @@ editor.addEventListener('submit', event => {
 
 cancel.addEventListener('click', resetEditor);
 
-loadNotes().catch(error => {
+async function start() {
+  // 로그인 쿠키가 만료됐으면 한 번 갱신해 봅니다.
+  if (await deviceStatus() === null) await refreshSession();
+  await showDevice();
+}
+
+start().catch(error => {
   setSignedIn(false);
   status.textContent = error.message;
 });
+
+// 설치 표시는 안내일 뿐 기기 승인이 아닙니다.
+const install = document.querySelector('#install');
+const standalone = window.matchMedia('(display-mode: standalone)').matches;
+install.textContent = standalone
+  ? '설치한 앱으로 실행 중입니다. 설치 여부와 관계없이 기기 승인을 따로 확인합니다.'
+  : '브라우저에서 앱으로 설치할 수 있습니다. 설치해도 기기 승인은 따로 받아야 합니다.';
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

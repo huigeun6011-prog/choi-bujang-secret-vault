@@ -3,7 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BYTE BACK | 점령된 자료실</title>
+  <title>BYTE BACK | 내 자료실</title>
+  <meta name="theme-color" content="#101a28">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <style>
     :root { color-scheme: dark; font-family: system-ui, sans-serif; }
     body { margin: 0; min-height: 100vh; background: #101a28; color: #ecf4ff; }
@@ -22,18 +25,28 @@
     input, textarea { padding: 9px 12px; background: #101a28; border: 1px solid #51667c; border-radius: 8px; }
     button { justify-self: start; margin-right: 8px; padding: 8px 12px; border-radius: 8px; border: 1px solid #51667c; background: #253b50; cursor: pointer; }
     button:disabled { opacity: .55; cursor: wait; }
+    .device { margin: 22px 0; padding: 18px; border: 1px solid #51667c; border-radius: 14px; background: #1a2a3d; }
+    .device p { margin: 6px 0; font-size: 15px; }
+    .small { font-size: 14px; color: #8fa5bd; }
     [hidden] { display: none !important; }
   </style>
 </head>
 <body>
   <main>
-    <div class="eyebrow">BYTE BACK · 5단계</div>
+    <div class="eyebrow">BYTE BACK · 11단계</div>
     <h1>내 자료실</h1>
     <form id="login" hidden>
       <label>이메일 <input name="email" type="email" autocomplete="username" required></label>
       <label>비밀번호 <input name="password" type="password" autocomplete="current-password" required></label>
       <button type="submit">로그인</button>
     </form>
+    <section id="device" class="device" hidden aria-labelledby="device-title">
+      <h2 id="device-title">기기 확인</h2>
+      <p id="device-state">이 기기의 승인 상태를 확인하고 있습니다.</p>
+      <ul id="device-list" class="small"></ul>
+      <button id="device-bind" type="button">이 기기로 확인</button><button id="device-register" type="button">이 기기 등록 요청</button><button id="device-logout" type="button">로그아웃</button>
+      <p class="small">승인은 관리자가 서버에서 합니다. 등록 요청 버튼만으로는 자료가 열리지 않습니다.</p>
+    </section>
     <section id="workspace" hidden aria-label="내 가상 메모">
       <button id="logout" type="button">로그아웃</button>
       <h2 id="editor-title">가상 메모 추가</h2>
@@ -46,6 +59,7 @@
       <ul id="notes"></ul>
     </section>
     <p id="status" role="status">로그인 상태를 확인하고 있습니다.</p>
+    <p id="install" class="small"></p>
   </main>
   <script type="module" src="/notes.js"></script>
 </body>

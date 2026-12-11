@@ -1,4 +1,4 @@
-# BYTE BACK 방어전 자료실 R10
+# BYTE BACK 방어전 자료실 R11
 
 ## 현재 단계
 
@@ -91,6 +91,58 @@
 | 9 | 시험 계정 B·A로 로그인한 정상 요청과 B의 A 자료 요청 | A 정상 유지, B의 A 자료 거부 | 미실행 (로그인 정보 없음) |
 
 참고: 고정 대상 방식으로 바꾸기 전(2026-12-11)에는 일회용 실습 계정 두 개로 배포에서 변조·삭제 뒤 복구와 다른 계정의 복구·조회·수정·삭제 거부를 브라우저에서 직접 확인했습니다. 이 기록은 제출 묶음 점검에 들어 있지 않으며, 현재 고정 대상 구현에 대한 결과가 아닙니다.
+
+## 11단계 · 나만의 접속 앱을 완성합니다
+
+자료실을 설치형 웹앱으로 다듬고 기기 승인 흐름을 붙였습니다. 따로 설치하는 접속 프로그램은 없습니다. 앱 설치는 기기 확인이 아닙니다.
+
+- **앱 화면**
+  - `public/manifest.webmanifest`에 앱 이름 「BYTE BACK 내 자료실」과 아이콘이 있습니다.
+  - `public/sw.js`는 오프라인 안내 페이지(`public/offline.html`) 하나만 보관합니다. 메모·API 응답·키는 캐시하지 않습니다.
+- **기기 등록 (`POST /api/device`, `register`)** — 처리는 `src/device-api.mjs`. `vercel.json`이 `/api/device`를 `api/notes.js`로 넘깁니다.
+  - 로그인 뒤 WebAuthn(Windows Hello·패스키 등)으로 이 기기의 공개키를 등록합니다.
+  - 등록한 기기는 승인 대기 상태입니다. 기기 ID는 공개키 지문 16자리입니다.
+- **기기 승인**
+  - API나 화면 버튼에는 승인 기능이 없습니다.
+  - 서버 전용 키에도 `approved_at`을 고칠 권한이 없습니다(`202612110008_devices.sql`).
+  - 관리자가 Supabase SQL에서 기기 ID를 대조한 뒤 승인합니다: `update public.devices set approved_at = now() where device_id = '<기기 ID>';`
+  - 회수할 때는 `revoked_at`을 채웁니다.
+- **기기 확인 (`bind`)**
+  - 브라우저는 메모리에만 두는 임시 P-256 서명 키를 만듭니다. 이 키는 내보낼 수 없습니다.
+  - 그 공개키를 WebAuthn challenge에 넣어 인증기로 서명합니다.
+  - 서버는 출처·사이트·challenge·서명·서명 횟수를 확인합니다. 승인된 기기일 때만 30분짜리 기기 세션을 만듭니다.
+- **보호 요청**
+  - `/api/notes`의 모든 요청은 `X-Device-Session`, `X-Device-Time`, `X-Device-Signature`가 있어야 합니다.
+  - 서명 대상은 `방법 · 서버가 다시 만든 경로 · 시각 · 본문 SHA-256`입니다.
+  - 서명이 없으면 403 `DEVICE_SIGNATURE_REQUIRED`를 돌려줍니다. 서명 뒤 경로나 본문을 바꾸면 403 `DEVICE_SIGNATURE_INVALID`를 돌려줍니다.
+  - 미승인·회수 기기는 403 `DEVICE_NOT_APPROVED`, 60초 넘은 서명은 403 `DEVICE_SIGNATURE_EXPIRED`를 돌려줍니다.
+- **브라우저 저장소**
+  - 기기 키, 임시 키, 기기 세션을 localStorage·sessionStorage·IndexedDB에 넣지 않습니다.
+  - 그래서 새로고침하면 다시 「이 기기로 확인」을 눌러야 합니다.
+- **판정기:** `src/decider.mjs`와 `RULE_IDS`는 바꾸지 않았습니다. 판정기의 `deviceRegistered`는 운영 엔진이 주는 값 그대로입니다.
+
+한계:
+
+- 등록에서 인증기 증명(attestation)을 검사하지 않습니다. 그래서 관리자 승인이 실제 기기 확인 역할을 합니다.
+- 같은 서명 요청을 60초 안에 다시 보내는 재전송은 막지 않습니다.
+- 만료된 기기 세션 행은 지우지 않습니다.
+- WebAuthn 사이트는 `publicAppUrl`의 주소 하나입니다. 다른 Vercel 별칭 주소에서는 기기 확인이 되지 않습니다.
+
+확인 순서:
+
+1. **로컬 시험:** `npm run test:device`. 서명 없음·경로 변경·본문 변경·다른 키·만료·미승인을 거부하고 정상 서명만 통과해야 합니다.
+2. **배포 화면:** 로그인합니다.
+   - 기기 확인 화면만 보이고 메모 목록은 없어야 합니다.
+   - 「이 기기 등록 요청」을 누르면 승인 대기 기기 ID가 나와야 합니다.
+3. **승인 전 확인:** 「이 기기로 확인」을 누르면 「승인 대기」가 나오고 자료는 열리지 않아야 합니다.
+4. **승인 뒤 확인:** 관리자가 SQL로 승인한 뒤 「이 기기로 확인」을 누릅니다. 기존 메모 화면이 열리고 추가·수정·삭제가 되어야 합니다.
+5. **묶음 점검:** `npm run bundle`.
+   - 묶음에는 다음 점검이 들어갑니다:
+     - `unsigned_protected_request_local`
+     - `path_changed_after_signing_local`
+     - `body_changed_after_signing_local`: 로컬 기기 관문 실행
+     - `install_app_live`: 배포의 manifest와 비로그인 기기 상태 확인
+   - 로그인하고 승인된 기기로 배포에 보낸 요청은 묶음에 넣지 않았습니다(미실행).
 
 ## 시작 틀과 다음 단계
 

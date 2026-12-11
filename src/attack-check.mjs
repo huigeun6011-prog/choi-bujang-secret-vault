@@ -1,7 +1,7 @@
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
 export async function runAttackChecks(config) {
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10].includes(config.step)) throw new Error('이 단계의 점검을 src/attack-check.mjs에 구현해 주세요.');
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(config.step)) throw new Error('이 단계의 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
     app = new URL(config.publicAppUrl);
@@ -172,6 +172,52 @@ export async function runAttackChecks(config) {
         attackId: 'post_restore_live_retest',
         expected: '복구 뒤 배포에서 정상 첫 화면 200, 공개 자료 파일 404, 비로그인 메모 목록·복원 대상 조회·복구 요청 401',
         observed: `첫 화면 ${home}, /data.json ${staticNotes}, 비로그인 목록 ${anonNotes}, 비로그인 복원 대상 조회 ${anonItem}, 비로그인 복구 ${anonRestore}`,
+      });
+    }
+    if (config.step >= 11) {
+      // 기기 서명 관문(src/device.mjs의 deviceGate)을 메모리 안의 가상 기기 세션으로 실제 실행한 결과입니다.
+      // 실제 기기·계정·키는 쓰지 않습니다. 로그인하고 승인된 기기로 배포에 보낸 요청은 미실행입니다.
+      const { generateKeyPairSync, sign } = await import('node:crypto');
+      const { deviceGate, signedText } = await import('./device.mjs');
+      const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+      const sessionKey = publicKey.export({ format: 'der', type: 'spki' }).toString('base64url');
+      const sessionId = '11111111-1111-4111-8111-111111111111';
+      const db = (approved = true) => ({ from(name) {
+        const row = name === 'device_sessions'
+          ? { device_id: 'abcdef0123456789', owner_id: 'drill-user', session_key: sessionKey,
+            expires_at: new Date(Date.now() + 600000).toISOString() }
+          : { approved_at: approved ? '2026-12-11T00:00:00Z' : null, revoked_at: null };
+        const query = { select: () => query, eq: () => query, maybeSingle: () => Promise.resolve({ data: row, error: null }) };
+        return query;
+      } });
+      const req = { method: 'PUT', path: '/api/notes/00000000-0000-4000-8000-000000000001', bodyText: '{"title":"가상","body":"원래 본문"}' };
+      const time = String(Date.now());
+      const headers = { 'x-device-session': sessionId, 'x-device-time': time,
+        'x-device-signature': sign('sha256', Buffer.from(signedText({ ...req, time })), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url') };
+      const gate = async (h, r, approved) => (await deviceGate(db(approved), h, 'drill-user', r)) ?? '통과';
+      attempts.push({
+        attackId: 'unsigned_protected_request_local',
+        expected: '로컬 기기 관문에서 서명 없는 보호 요청 거부, 같은 요청을 승인 기기가 서명하면 통과, 미승인 기기 서명은 거부',
+        observed: `서명 없음 ${await gate({}, req)}, 승인 기기 서명 ${await gate(headers, req)}, 미승인 기기 서명 ${await gate(headers, req, false)}`,
+      });
+      attempts.push({
+        attackId: 'path_changed_after_signing_local',
+        expected: '로컬 기기 관문에서 서명 뒤 경로나 방법을 바꾼 요청 거부',
+        observed: `다른 메모 경로 ${await gate(headers, { ...req, path: '/api/notes/00000000-0000-4000-8000-000000000002' })}, 복구 경로 ${await gate(headers, { ...req, path: `${req.path}/restore` })}, DELETE로 변경 ${await gate(headers, { ...req, method: 'DELETE' })}`,
+      });
+      attempts.push({
+        attackId: 'body_changed_after_signing_local',
+        expected: '로컬 기기 관문에서 서명 뒤 수정 본문을 바꾼 요청 거부',
+        observed: `본문 변경 ${await gate(headers, { ...req, bodyText: '{"title":"가상","body":"변조 본문"}' })}, 본문 삭제 ${await gate(headers, { ...req, bodyText: '' })}`,
+      });
+      // 배포의 앱 화면 파일이 실제로 응답하는지 확인합니다. 설치 여부는 기기 승인과 별개입니다.
+      const manifest = await fetch(new URL('/manifest.webmanifest', app), { redirect: 'manual', signal: AbortSignal.timeout(10000) });
+      const manifestData = await manifest.json().catch(() => null);
+      const anonDevice = await fetch(new URL('/api/device', app), { redirect: 'manual', signal: AbortSignal.timeout(10000) });
+      attempts.push({
+        attackId: 'install_app_live',
+        expected: '배포에서 manifest 200·앱 이름 있음, 비로그인 기기 상태 요청 401',
+        observed: `manifest ${manifest.status}, 앱 이름 ${typeof manifestData?.name === 'string' ? '있음' : '없음'}, 비로그인 기기 상태 ${anonDevice.status}`,
       });
     }
     return attempts;
