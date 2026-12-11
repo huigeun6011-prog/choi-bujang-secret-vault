@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "files": {
+    "src/decider.mjs": "ce1321e93f51c521a4f88c0e9ce3f6c6418bc3f6550ab21bd0a1e56a5392f853",
+    "allowedRoutes.json": "8ea5ce026dd712cb5403a1f1c1613026d141fe473c359cf1984de51b750d3c20",
+    "supabase/migrations/202612040001_create_notes.sql": "ffbdec5c5a8e0d33dfcdd30f6c343484ae9011e4ca4f26dc8206fd94e40f3f3b",
+    "supabase/migrations/202612040002_authenticated_notes.sql": "3a7e1b40337debd78e0b4c7e5bfbda6e6e8695d625444b53f7465b2dd4787f71",
+    "supabase/migrations/202612040003_note_owner_policies.sql": "82f78e362e4b61977952e834664b559380c003d3c2bea7a68da1f929e9ddee93",
+    "supabase/migrations/202612040004_revoke_direct_notes_access.sql": "f2f67be884efa60df73694d3b2aa4cb895a4ea95ab8ea3a4c236a15054b5ce8a",
+    "supabase/migrations/202612110005_notes_backup.sql": "57e3a0a81ba443c236477bdff2504767d8a05b58a7643916af6382f2fb0cde7a"
+  }
+}

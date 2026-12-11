@@ -11,7 +11,8 @@ const STEP_UP_MAX_AGE_SECONDS = 300;
 // 메모 주인 비교는 판정기가 아니라 api/notes.js에서 합니다.
 // shortcut: 반 공지의 서비스 이름(notices)은 계약에 없어 짐작한 값입니다. 운영 계약이 나오면 맞춥니다.
 const ZONES = {
-  notes: new Set(['GET /notes/:id', 'PUT /notes/:id', 'DELETE /notes/:id']),
+  // 10단계: 메모 한 건 복구도 ID를 고르는 경로로만 허용합니다. 소유자·해시 대조는 api/notes.js가 합니다.
+  notes: new Set(['GET /notes/:id', 'PUT /notes/:id', 'DELETE /notes/:id', 'POST /notes/:id/restore']),
   notices: new Set(['GET /notices', 'GET /notices/:id']),
 };
 

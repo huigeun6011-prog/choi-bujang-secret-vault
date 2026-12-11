@@ -1,0 +1,6 @@
+[
+  "GET /api/notes/:id",
+  "PUT /api/notes/:id",
+  "DELETE /api/notes/:id",
+  "POST /api/notes/:id/restore"
+]

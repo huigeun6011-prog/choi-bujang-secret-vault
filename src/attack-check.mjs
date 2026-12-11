@@ -1,7 +1,7 @@
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
 export async function runAttackChecks(config) {
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9].includes(config.step)) throw new Error('이 단계의 점검을 src/attack-check.mjs에 구현해 주세요.');
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10].includes(config.step)) throw new Error('이 단계의 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
     app = new URL(config.publicAppUrl);
@@ -64,6 +64,32 @@ export async function runAttackChecks(config) {
         attackId: 'burst_read_local_fixture',
         expected: '로컬 가상 사건에서 10분 안 121건 이상 GET만 propose_revocation, 나머지는 observe',
         observed: results.map(item => `${item.name}: ${item.passed ? '통과' : '확인 필요'}`).join(', '),
+      });
+    }
+    if (config.step >= 10) {
+      // 실제 배포에 로그인 없이 복구 경로를 호출한 결과만 적습니다. 로그인한 복구 시험은 심판이 맡습니다.
+      const restore = await fetch(new URL('/api/notes/00000000-0000-4000-8000-000000000000/restore', app), {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
+      });
+      const restoreData = await restore.json().catch(() => null);
+      attempts.push({
+        attackId: 'restore_requires_login',
+        expected: '비로그인 복구 요청이 401 또는 403과 JSON 오류를 반환',
+        observed: `HTTP ${restore.status}, JSON 오류 ${typeof restoreData?.error === 'string' ? '있음' : '없음'}`,
+      });
+      // 로컬 정책 사본을 해시로 다시 읽고 현재 운영 정책과 대조한 결과입니다.
+      const { verifiedBackup, livePolicy, policyDiff } = await import('../scripts/policy-backup.mjs');
+      let observed;
+      try {
+        const changes = policyDiff(verifiedBackup().files, livePolicy());
+        observed = changes.length ? `사본과 다른 정책 파일 ${changes.length}개: ${changes.map(c => c.path).join(', ')}` : '사본 해시 확인, 현재 정책과 차이 없음';
+      } catch (error) {
+        observed = `중단: ${error.message}`;
+      }
+      attempts.push({
+        attackId: 'policy_backup_verified',
+        expected: '검증한 정책 사본의 해시가 맞고 현재 운영 정책과 같음',
+        observed: observed.slice(0, 300),
       });
     }
     return attempts;

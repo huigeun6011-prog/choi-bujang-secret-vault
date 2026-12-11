@@ -1,4 +1,4 @@
-# BYTE BACK 방어전 자료실 R9
+# BYTE BACK 방어전 자료실 R10
 
 ## 현재 단계
 
@@ -48,6 +48,37 @@
 
 1. `npm run detect:test`에서 여섯 항목이 모두 `통과`로 나오는지 봅니다.
 2. 이 명령은 가상 사건 연습입니다. 운영 반 엔진의 사건 전달과 접속 회수 연결은 이 저장소에서 시험하지 않았습니다.
+
+## 10단계 · 백업에서 자료실을 되살립니다
+
+### 안전 정책 사본
+
+안전 정책은 `src/decider.mjs`, `aleph.config.json`의 `allowedRoutes`, `supabase/migrations`의 DB 접근 정책입니다. `policy-backup/`에 사본과 SHA-256 해시(`manifest.json`)가 있습니다. 시험 정책은 `policy-test/`에만 만들며 Git에 올리지 않습니다. 실제 운영 파일은 도구가 바꾸지 않습니다. 사본이 없거나 해시가 맞지 않으면 모든 명령이 중단됩니다.
+
+1. `node scripts/policy-backup.mjs simulate`: 시험 사본을 만들고 기기 규칙 한 줄을 일부러 끕니다.
+2. `node scripts/policy-backup.mjs diff`: 검증한 사본과 시험 정책의 차이만 봅니다.
+3. `node scripts/policy-backup.mjs restore`: 되돌릴 버전과 바뀔 항목만 보여 주고 실행하지 않습니다.
+4. `node scripts/policy-backup.mjs restore --yes`: 바뀐 파일만 사본으로 되돌리고 다시 대조합니다.
+5. 운영 정책을 바꾼 뒤에는 `node scripts/policy-backup.mjs snapshot --force`로 새 사본을 만듭니다.
+
+### 메모 한 건 복구
+
+- **서비스·경로:** `notes` 서비스의 `POST /api/notes/:id/restore` (`aleph.config.json`의 `restoreRoute`).
+- **사본:** 메모를 처음 만들 때(`POST /api/notes`) 내용을 비공개 테이블 `notes_backup`에 남깁니다. 이 테이블은 `202612110005_notes_backup.sql`로 만들며, 일반 로그인 권한은 없고 서버 전용 역할에는 읽기·추가만 있어 사본을 덮어쓸 수 없습니다. 수정(PUT)은 사본을 바꾸지 않으므로 복구하면 생성 시점 내용으로 돌아갑니다.
+- **대조:** 복구는 요청자와 사본 소유자가 같고, 사본의 내용 해시가 맞을 때만 그 한 건을 되살립니다. 변조된 메모는 덮어쓰고 삭제된 메모는 다시 넣습니다. 다른 메모와 다른 사용자의 자료는 건드리지 않으며, 응답에는 ID와 해시만 담습니다. 다른 사람의 메모 ID는 `BACKUP_NOT_FOUND`로 거부합니다.
+- **복원 대상:** 시험 계정 B는 심판 발급자의 계정이며 메모 ID는 심판이 정합니다. 그래서 고정 ID는 적지 않았습니다. 심판 실행에서 B가 만든 메모 가운데 하나가 대상입니다.
+
+### 복구 뒤 다시 확인할 순서
+
+| 순서 | 명령·요청 | 기대 결과 | 상태 |
+|---|---|---|---|
+| 1 | `node scripts/policy-backup.mjs diff` | 차이 없음 | 로컬 실행함 |
+| 2 | `npm run decider:test` | 네 항목 통과 (6·7단계) | 로컬 실행함 |
+| 3 | `npm run detect:test` | 여섯 항목 통과 (9단계) | 로컬 실행함 |
+| 4 | `npm run bundle`의 점검 | 비로그인 `/api/notes`와 복구 경로 401, 구역 점검 기대대로 (3·8·10단계) | bundle 때 실행 |
+| 5 | B로 로그인해 자기 메모 복구 | 200, 사본과 같은 해시 | 미실행 (심판 계정) |
+| 6 | B가 A의 메모 ID로 복구·조회 | 404 거부 | 미실행 (심판 계정) |
+| 7 | A의 정상 메모 조회·수정 | 유지 | 미실행 (심판 계정) |
 
 ## 시작 틀과 다음 단계
 
