@@ -1,0 +1,17 @@
+[
+  {
+    "name": "admin_group_added",
+    "condition": "T1078 경보에서 평범한 계정이 administrators 그룹에 추가된다.",
+    "evidence": "MITRE ATT&CK T1078(정상 계정 도용)으로 빼앗은 계정에 관리자 권한을 붙이는 형태다."
+  },
+  {
+    "name": "unfamiliar_admin_command",
+    "condition": "T1068 경보 설명이 처음 보는 주소·다른 계정 권한으로 관리자 명령이나 관리자 권한 전환을 가리킨다.",
+    "evidence": "MITRE ATT&CK T1068(권한 상승 악용)으로 얻은 권한을 실제로 쓰는 형태다."
+  },
+  {
+    "name": "off_hours_privilege_use",
+    "condition": "경보 설명이 수업·업무 시간 밖의 권한 사용을 가리킨다.",
+    "evidence": "평소 시간대를 벗어난 권한 사용은 MITRE ATT&CK T1078 도용 계정의 전형적 신호다."
+  }
+]
