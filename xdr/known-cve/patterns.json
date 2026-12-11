@@ -1,0 +1,17 @@
+[
+  {
+    "name": "jndi_remote_lookup",
+    "condition": "요청 머리글(useragent)이나 주소 인자(url)에 완전한 원격 조회 구문 ${jndi:<프로토콜>://...} 이 있다.",
+    "evidence": "CVE-2021-44228(Log4Shell)을 노린 MITRE ATT&CK T1190 공개 앱 악용 형태다."
+  },
+  {
+    "name": "cve_2021_44228_reference",
+    "condition": "경보 설명이 CVE-2021-44228 형태나 원격 조회 구문을 가리키지만 요청에 완전한 구문이 없다.",
+    "evidence": "CVE-2021-44228 표기만으로는 악용인지 알 수 없어 MITRE ATT&CK T1190 의 시도 가능성으로만 본다."
+  },
+  {
+    "name": "vulnerability_scanner_trace",
+    "condition": "경보 설명이 알려진 취약점 점검 흔적이나 점검 도구를 가리킨다.",
+    "evidence": "MITRE ATT&CK T1190 악용 전에 공개 취약점을 찾는 정찰 단계 흔적이다."
+  }
+]
