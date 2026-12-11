@@ -76,11 +76,12 @@ export async function runAttackChecks(config) {
         observed: 'not_run: 쓰기(POST) 요청이라 제출 묶음에서는 보내지 않음. npm run ops:check로 배포에 보낸 결과는 docs/OPS_RESULTS.md',
       });
       // 로컬 정책 사본을 해시로 다시 읽고 현재 운영 정책과 대조한 결과입니다.
-      const { verifiedBackup, livePolicy, policyDiff } = await import('../scripts/policy-read.mjs');
+      const { verifiedBackup, livePolicy, policyDiff, backupMigrationNames } = await import('../scripts/policy-read.mjs');
       let observed;
       try {
-        const changes = policyDiff(verifiedBackup().files, livePolicy());
-        observed = changes.length ? `사본과 다른 정책 파일 ${changes.length}개: ${changes.map(c => c.path).join(', ')}` : '사본 해시 확인, 현재 정책과 차이 없음';
+        const backup = verifiedBackup();
+        const changes = policyDiff(backup.files, livePolicy(backupMigrationNames(backup)));
+        observed = `${changes.length ? `사본과 다른 정책 파일 ${changes.length}개: ${changes.map(c => c.path).join(', ')}` : '사본 해시 확인, 사본에 있는 정책 파일은 현재와 같음'}; 새 정책 파일 추가 확인 not_run(격리 환경에서 폴더 목록 읽기 없음)`;
       } catch (error) {
         observed = `중단: ${error.message}`;
       }
@@ -97,7 +98,8 @@ export async function runAttackChecks(config) {
       const decider = await import('./decider.mjs');
       let retest;
       try {
-        const same = !policyDiff(verifiedBackup().files, livePolicy()).some(change => change.path === 'src/decider.mjs');
+        const backup = verifiedBackup();
+        const same = !policyDiff(backup.files, livePolicy(backupMigrationNames(backup))).some(change => change.path === 'src/decider.mjs');
         const summary = results => results.map(item => `${item.name} ${item.passed ? '통과' : '실패'}`).join('·');
         const before = await checkDecider({ decide: request => decider.decide({ ...request, deviceRegistered: true }), ruleIds: decider.RULE_IDS });
         const after = same ? summary(await checkDecider({ decide: decider.decide, ruleIds: decider.RULE_IDS })) : 'not_run(사본과 현재 판정기가 다름)';

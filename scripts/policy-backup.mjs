@@ -4,14 +4,16 @@
 //   node scripts/policy-backup.mjs simulate            시험 사본을 만들고 규칙 한 줄을 일부러 바꾸기
 //   node scripts/policy-backup.mjs diff                검증한 사본과 시험 정책의 차이 보기
 //   node scripts/policy-backup.mjs restore [--yes]     바뀔 항목을 보여 주고, --yes일 때만 시험 정책을 되돌리기
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  backupDir, livePolicy, manifestPath, policyDiff, readTree, root, sha256, verifiedBackup,
+  backupDir, livePolicy as livePolicyOf, manifestPath, policyDiff, readTree, root, sha256, verifiedBackup,
 } from './policy-read.mjs';
 
-export { livePolicy, policyDiff, verifiedBackup };
+// CLI에서는 정책 SQL 폴더 전체를 읽어 새로 추가된 파일까지 사본에 넣습니다.
+export const livePolicy = () => livePolicyOf(readdirSync(join(root, 'supabase', 'migrations')).filter(name => name.endsWith('.sql')).sort());
+export { policyDiff, verifiedBackup };
 
 const testDir = join(root, 'policy-test');
 const read = (path) => readFileSync(path, 'utf8').replace(/\r\n/gu, '\n');

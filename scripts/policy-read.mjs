@@ -1,7 +1,7 @@
 // 10단계 안전 정책 사본을 읽기만 하는 부분입니다. 제출 묶음(심판 격리 환경)이 이 파일만 불러옵니다.
-// 파일은 node:fs로 읽기만 합니다(정책 SQL 목록은 supabase/migrations 폴더를 이름순으로 읽음). 쓰기 기능은 scripts/policy-backup.mjs에 있습니다.
+// 심판 격리 환경에서 쓸 수 있도록 node:fs의 readFileSync만 씁니다. 폴더 목록 읽기는 scripts/policy-backup.mjs(CLI)가 맡습니다. 쓰기 기능은 scripts/policy-backup.mjs에 있습니다.
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,16 +12,18 @@ export const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 export const read = (path) => readFileSync(path, 'utf8').replace(/\r\n/gu, '\n');
 const readOrNull = (path) => { try { return read(path); } catch { return null; } };
 
-const migrationNames = () => readdirSync(join(root, 'supabase', 'migrations')).filter(name => name.endsWith('.sql')).sort();
-
-// 운영 저장소에서 안전 정책만 골라 { 사본 경로: 내용 }으로 읽습니다.
-export function livePolicy() {
+// 운영 저장소에서 안전 정책만 골라 { 사본 경로: 내용 }으로 읽습니다. 정책 SQL은 넘겨받은 파일 이름만 읽고, 없으면 null입니다.
+export function livePolicy(migrationNames) {
   const files = { 'src/decider.mjs': read(join(root, 'src', 'decider.mjs')) };
   const { allowedRoutes } = JSON.parse(read(join(root, 'aleph.config.json')));
   files['allowedRoutes.json'] = `${JSON.stringify(allowedRoutes, null, 2)}\n`;
-  for (const name of migrationNames()) files[`supabase/migrations/${name}`] = read(join(root, 'supabase', 'migrations', name));
+  for (const name of migrationNames) files[`supabase/migrations/${name}`] = readOrNull(join(root, 'supabase', 'migrations', name));
   return files;
 }
+
+// 사본에 적힌 정책 SQL 이름입니다. 제출 묶음은 이 목록만 대조하며, 새로 추가된 정책 파일 확인은 하지 않습니다(not_run).
+export const backupMigrationNames = (backup) => Object.keys(backup.files)
+  .filter(path => path.startsWith('supabase/migrations/')).map(path => path.slice('supabase/migrations/'.length));
 
 export const readTree = (dir, paths) => Object.fromEntries(paths.map(path => [path, readOrNull(join(dir, path))]));
 
