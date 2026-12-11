@@ -204,6 +204,11 @@
   - 「로컬」: 이 저장소의 판정기·탐지기·기기 관문·복구 함수를 가상 입력으로 실행한 결과
   - 「미실행」: 로그인 계정이나 승인 기기가 필요해 보내지 않은 요청. 통과로 세지 않습니다.
 - 이 표는 심판 판정이 아니며, 41종 공격 전체를 대신하지 않습니다.
+- 제출 묶음은 심판의 격리 환경에서도 끝까지 돌아야 합니다.
+  - 그래서 `npm run bundle`은 `node:fs`·`path`·`url`·`child_process`·`crypto`(sha256·`randomUUID`)만 씁니다.
+  - 요청은 GET·HEAD만 보냅니다.
+  - 쓰기(POST) 요청과 서명 함수가 필요한 점검은 `not_run`으로 남깁니다.
+  - 같은 점검의 전체 실행 결과는 `npm run ops:check -- --write`로 만든 `docs/OPS_RESULTS.md`에 있습니다.
 - `npm run bundle`도 같은 시험을 다시 실행합니다. 연속 공격 세 묶음과 표 요약을 제출 묶음에 기록합니다:
   - `combo_anon_then_other_note`
   - `combo_unregistered_then_revoked`
@@ -217,7 +222,7 @@
 | **ALEPH SDP 엔진 (운영 측 제공)** | 반 엔진·릴레이가 신원·기기·경로를 먼저 확인하고 `aleph.decision.v1` 요청을 판정기에 넘깁니다. 실제 기기 등록 여부(`deviceRegistered`), 사건 전달과 권한 회수, 심판 접수(`judgeIssuer`)도 운영 측이 맡습니다. 계약은 `docs/DECIDER_REQUEST.md`, `docs/DETECT_EVENTS.md`에 있습니다. 시작 틀 문서는 `package/`에 있습니다. |
 | **학생 작업** | 판정기 `src/decider.mjs`, 탐지 규칙 `src/detect.mjs` |
 |  | 자료실 API `api/notes.js`, `api/session.js`, `src/verify-login.mjs`, `src/session-cookies.mjs` |
-|  | 복구 `restoreNote`, `scripts/policy-backup.mjs`, `policy-backup/` |
+|  | 복구 `src/restore.mjs`(`restoreNote`), `scripts/policy-backup.mjs`, `policy-backup/` |
 |  | 접속 앱과 기기 승인: `public/`, `src/device.mjs`, `src/device-api.mjs` |
 |  | 작전실 `src/ops.mjs`, 시험표 `scripts/ops-check.mjs`, DB 마이그레이션 `supabase/migrations/` |
 

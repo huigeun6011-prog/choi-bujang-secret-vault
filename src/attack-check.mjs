@@ -67,15 +67,11 @@ export async function runAttackChecks(config) {
       });
     }
     if (config.step >= 10) {
-      // 실제 배포에 로그인 없이 복구 경로를 호출한 결과만 적습니다. 로그인한 복구 시험은 심판이 맡습니다.
-      const restore = await fetch(new URL('/api/notes/00000000-0000-4000-8000-000000000000/restore', app), {
-        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
-      });
-      const restoreData = await restore.json().catch(() => null);
+      // 복구 경로는 POST라 제출 묶음(심판 격리 환경: GET·HEAD만 허용)에서는 보내지 않습니다.
       attempts.push({
         attackId: 'restore_requires_login',
         expected: '비로그인 복구 요청이 401 또는 403과 JSON 오류를 반환',
-        observed: `HTTP ${restore.status}, JSON 오류 ${typeof restoreData?.error === 'string' ? '있음' : '없음'}`,
+        observed: 'not_run: 쓰기(POST) 요청이라 제출 묶음에서는 보내지 않음. npm run ops:check로 배포에 보낸 결과는 docs/OPS_RESULTS.md',
       });
       // 로컬 정책 사본을 해시로 다시 읽고 현재 운영 정책과 대조한 결과입니다.
       const { verifiedBackup, livePolicy, policyDiff } = await import('../scripts/policy-backup.mjs');
@@ -94,11 +90,11 @@ export async function runAttackChecks(config) {
       // 복구 뒤 재시험: 시험 정책에서 기기 규칙을 일부러 끈 판정기와 검증한 사본으로 되돌린 판정기를 각각 실제로 불러
       // 같은 가상 요청을 다시 보냅니다. 운영 파일은 건드리지 않고 임시 폴더만 씁니다.
       const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
-      const { tmpdir } = await import('node:os');
       const { join } = await import('node:path');
-      const { pathToFileURL } = await import('node:url');
+      const { fileURLToPath, pathToFileURL } = await import('node:url');
       const { checkDecider } = await import('../scripts/decider-test.mjs');
-      const dir = mkdtempSync(join(tmpdir(), 'aleph-restore-'));
+      // 격리 환경에서 쓸 수 있는 node:fs만으로 저장소 안 임시 폴더를 만들고 끝나면 지웁니다.
+      const dir = mkdtempSync(join(fileURLToPath(new URL('..', import.meta.url)), '.aleph-restore-'));
       let retest;
       try {
         const verified = verifiedBackup().files['src/decider.mjs'];
@@ -123,9 +119,9 @@ export async function runAttackChecks(config) {
         expected: '기기 규칙을 끈 변조 정책은 미등록 기기 요청을 막지 못하고, 사본으로 되돌린 정책은 정상 요청 허용·금지 요청 거부',
         observed: retest.slice(0, 300),
       });
-      // 복구 연습: 실제 api/notes.js의 복구 함수를 메모리 안의 가상 사본 한 건으로 실행합니다. 메모 본문은 저장소에 없으므로
+      // 복구 연습: 실제 src/restore.mjs의 복구 함수(api/notes.js가 쓰는 것)를 메모리 안의 가상 사본 한 건으로 실행합니다. 메모 본문은 저장소에 없으므로
       // 시험 계정 B의 실제 메모 대신 같은 모양의 가상 값을 씁니다.
-      const { restoreNote } = await import('../api/notes.js');
+      const { restoreNote } = await import('./restore.mjs');
       const { createHash } = await import('node:crypto');
       const sha = (title, content) => createHash('sha256').update(JSON.stringify([title, content])).digest('hex');
       const drillTarget = { noteId: 'drill-note', ownerId: 'drill-owner-b', contentSha256: sha('가상 메모', '원본') };
@@ -167,19 +163,20 @@ export async function runAttackChecks(config) {
       const staticNotes = await probe('/data.json');
       const anonNotes = await probe('/api/notes');
       const anonItem = await probe(`/api/notes/${config.restoreTarget?.noteId ?? '00000000-0000-4000-8000-000000000000'}`);
-      const anonRestore = await probe(`/api/notes/${config.restoreTarget?.noteId ?? '00000000-0000-4000-8000-000000000000'}/restore`, { method: 'POST' });
+
       attempts.push({
         attackId: 'post_restore_live_retest',
-        expected: '복구 뒤 배포에서 정상 첫 화면 200, 공개 자료 파일 404, 비로그인 메모 목록·복원 대상 조회·복구 요청 401',
-        observed: `첫 화면 ${home}, /data.json ${staticNotes}, 비로그인 목록 ${anonNotes}, 비로그인 복원 대상 조회 ${anonItem}, 비로그인 복구 ${anonRestore}`,
+        expected: '복구 뒤 배포에서 정상 첫 화면 200, 공개 자료 파일 404, 비로그인 메모 목록·복원 대상 조회 401 (복구 POST는 not_run)',
+        observed: `첫 화면 ${home}, /data.json ${staticNotes}, 비로그인 목록 ${anonNotes}, 비로그인 복원 대상 조회 ${anonItem}, 비로그인 복구 not_run(POST)`,
       });
     }
     if (config.step >= 11) {
       // 기기 서명 관문(src/device.mjs의 deviceGate)을 메모리 안의 가상 기기 세션으로 실제 실행한 결과입니다.
       // 실제 기기·계정·키는 쓰지 않습니다. 로그인하고 승인된 기기로 배포에 보낸 요청은 미실행입니다.
-      const { generateKeyPairSync, sign } = await import('node:crypto');
-      const { deviceGate, signedText } = await import('./device.mjs');
-      const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+      const nodeCrypto = await import('node:crypto');
+      const { deviceGate, signedText, signingAvailable } = await import('./device.mjs');
+      const canSign = signingAvailable();
+      const { privateKey, publicKey } = canSign ? nodeCrypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }) : { publicKey: { export: () => Buffer.alloc(0) } };
       const sessionKey = publicKey.export({ format: 'der', type: 'spki' }).toString('base64url');
       const sessionId = '11111111-1111-4111-8111-111111111111';
       const db = (approved = true) => ({ from(name) {
@@ -193,8 +190,10 @@ export async function runAttackChecks(config) {
       const req = { method: 'PUT', path: '/api/notes/00000000-0000-4000-8000-000000000001', bodyText: '{"title":"가상","body":"원래 본문"}' };
       const time = String(Date.now());
       const headers = { 'x-device-session': sessionId, 'x-device-time': time,
-        'x-device-signature': sign('sha256', Buffer.from(signedText({ ...req, time })), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url') };
-      const gate = async (h, r, approved) => (await deviceGate(db(approved), h, 'drill-user', r)) ?? '통과';
+        'x-device-signature': !canSign ? 'x' : nodeCrypto.sign('sha256', Buffer.from(signedText({ ...req, time })), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url') };
+      // 서명이 필요한 점검은 서명 함수가 없는 격리 환경에서 not_run으로 남깁니다. 서명 없는 요청 거부는 서명 함수 없이도 실행됩니다.
+      const gate = async (h, r, approved) => (h['x-device-signature'] && !canSign && approved !== false ? 'not_run(격리 환경 서명 함수 없음)'
+        : (await deviceGate(db(approved), h, 'drill-user', r)) ?? '통과');
       attempts.push({
         attackId: 'unsigned_protected_request_local',
         expected: '로컬 기기 관문에서 서명 없는 보호 요청 거부, 같은 요청을 승인 기기가 서명하면 통과, 미승인 기기 서명은 거부',
@@ -223,7 +222,7 @@ export async function runAttackChecks(config) {
     if (config.step >= 12) {
       // 12단계 총공세: scripts/ops-check.mjs가 이번 실행에서 실제로 보낸 배포 요청·로컬 실행 결과를 연속 공격 순서로 묶습니다.
       const { runOpsCheck, summarize } = await import('../scripts/ops-check.mjs');
-      const rows = await runOpsCheck(config);
+      const rows = await runOpsCheck(config, { writes: false });
       const pick = (stage, text) => rows.find(r => r.stage === stage && r.request.includes(text));
       const show = (r) => r ? `${r.request} ${r.actual}(${r.where})` : '없음';
       attempts.push({

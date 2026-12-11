@@ -1,4 +1,6 @@
-import { createHash, createPublicKey, verify } from 'node:crypto';
+import * as nodeCrypto from 'node:crypto';
+
+const { createHash } = nodeCrypto;
 
 // 11단계 기기 승인과 요청 서명 검사입니다.
 // 기기 키는 브라우저 저장소가 아니라 WebAuthn 인증기(Windows Hello·패스키 등) 안에 있습니다.
@@ -17,7 +19,7 @@ const fresh = (time, now, maxAge) => typeof time === 'string' && /^\d{13}$/u.tes
 export function p256Key(value) {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{80,200}$/u.test(value)) return null;
   try {
-    const key = createPublicKey({ key: b64u(value), format: 'der', type: 'spki' });
+    const key = nodeCrypto.createPublicKey({ key: b64u(value), format: 'der', type: 'spki' });
     return key.asymmetricKeyDetails?.namedCurve === 'prime256v1' ? key : null;
   } catch {
     return null;
@@ -46,7 +48,7 @@ export function verifyRequestSignature({ method, path, bodyText, time, signature
   if (!fresh(time, now, SIGNATURE_MAX_SKEW_MS)) return 'DEVICE_SIGNATURE_EXPIRED';
   const key = p256Key(sessionKey);
   if (!key || typeof signature !== 'string' || !/^[A-Za-z0-9_-]{86}$/u.test(signature)) return 'DEVICE_SIGNATURE_INVALID';
-  const ok = verify('sha256', Buffer.from(signedText({ method, path, time, bodyText })),
+  const ok = nodeCrypto.verify('sha256', Buffer.from(signedText({ method, path, time, bodyText })),
     { key, dsaEncoding: 'ieee-p1363' }, b64u(signature));
   return ok ? null : 'DEVICE_SIGNATURE_INVALID';
 }
@@ -76,11 +78,15 @@ export function verifyAssertion({ publicKey, clientDataJSON, authenticatorData, 
   if (!auth) return null;
   const signed = Buffer.concat([b64u(authenticatorData), sha256(b64u(clientDataJSON))]);
   try {
-    return verify('sha256', signed, key, b64u(signature)) ? auth : null;
+    return nodeCrypto.verify('sha256', signed, key, b64u(signature)) ? auth : null;
   } catch {
     return null;
   }
 }
+
+// 심판의 격리 환경처럼 서명 함수가 없는 곳에서는 서명 점검을 미실행으로 남깁니다. 실제 서버(Node)에는 항상 있습니다.
+export const signingAvailable = () => ['generateKeyPairSync', 'sign', 'verify', 'createPublicKey']
+  .every(name => typeof nodeCrypto[name] === 'function');
 
 export const appIdentity = (publicAppUrl) => {
   const url = new URL(publicAppUrl);

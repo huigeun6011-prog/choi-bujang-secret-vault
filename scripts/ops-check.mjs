@@ -3,15 +3,17 @@
 // - 로컬: 이 저장소의 판정기·탐지기·기기 관문·복구 함수를 가상 입력으로 실제 실행한 결과입니다.
 // - 미실행: 로그인 계정이나 승인 기기가 필요해 이 스크립트가 보내지 않은 요청입니다. 통과로 세지 않습니다.
 // 심판 판정이 아니며, 41종 공격 전체를 대신하지 않습니다. 메모 본문·토큰·비밀번호는 기록하지 않습니다.
-import { createHash, generateKeyPairSync, randomUUID, sign } from 'node:crypto';
+import * as nodeCrypto from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(import.meta.dirname, '..');
 const NIL = '00000000-0000-4000-8000-000000000000';
+const { createHash, randomUUID } = nodeCrypto;
 
-export async function runOpsCheck(config) {
+// writes: false이면 POST 요청을 보내지 않고 미실행으로 남깁니다(제출 묶음·심판 격리 환경은 GET·HEAD만 허용).
+export async function runOpsCheck(config, { writes = true } = {}) {
   const app = new URL(config.publicAppUrl);
   const rows = [];
   const add = (stage, kind, request, expected, ok, actual, where, requestId = '-') => rows.push({
@@ -20,6 +22,10 @@ export async function runOpsCheck(config) {
   });
   const live = async (stage, kind, path, expectStatus, init = {}, base = app) => {
     const url = new URL(path, base);
+    if (!writes && init.method && !['GET', 'HEAD'].includes(init.method)) {
+      add(stage, kind, `${init.method} ${url.pathname}`, `HTTP ${expectStatus}`, false, '미실행 (쓰기 요청: 제출 묶음에서는 보내지 않음)', '미실행');
+      return null;
+    }
     try {
       const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(10000), ...init });
       const body = await r.json().catch(() => null);
@@ -70,7 +76,7 @@ export async function runOpsCheck(config) {
 
   // 10단계: 복구
   await live(10, '금지', `/api/notes/${target}/restore`, 401, { method: 'POST' });
-  const { restoreNote } = await import('../api/notes.js');
+  const { restoreNote } = await import('../src/restore.mjs');
   const hash = (t, c) => createHash('sha256').update(JSON.stringify([t, c])).digest('hex');
   const drill = { noteId: 'drill-note', ownerId: 'drill-owner', contentSha256: hash('가상', '원본') };
   const tables = { notes: [{ note_id: 'drill-note', owner_id: 'drill-owner', title: '가상', content: '변조' }],
@@ -96,8 +102,9 @@ export async function runOpsCheck(config) {
   // 11단계: 설치형 앱과 기기 서명
   await live(11, '정상', '/manifest.webmanifest', 200);
   await live(11, '금지', '/api/device', 401);
-  const { deviceGate, signedText } = await import('../src/device.mjs');
-  const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const { deviceGate, signedText, signingAvailable } = await import('../src/device.mjs');
+  const canSign = signingAvailable();
+  const { privateKey, publicKey } = canSign ? nodeCrypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }) : { publicKey: { export: () => Buffer.alloc(0) } };
   const sessionKey = publicKey.export({ format: 'der', type: 'spki' }).toString('base64url');
   const gateDb = (approved, revoked = false) => ({ from(name) {
     const row = name === 'device_sessions'
@@ -109,8 +116,10 @@ export async function runOpsCheck(config) {
   const req = { method: 'PUT', path: `/api/notes/${NIL}`, bodyText: '{"title":"가상","body":"원래"}' };
   const time = String(Date.now());
   const headers = { 'x-device-session': randomUUID(), 'x-device-time': time,
-    'x-device-signature': sign('sha256', Buffer.from(signedText({ ...req, time })), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url') };
+    'x-device-signature': !canSign ? 'x' : nodeCrypto.sign('sha256', Buffer.from(signedText({ ...req, time })), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url') };
   const gate = async (kind, label, h, r, want, approved = true, revoked = false) => {
+    // 미승인·회수 기기는 서명 검증 전에 거부되므로 서명 함수 없이도 실행합니다.
+    if (h['x-device-signature'] && !canSign && approved && !revoked) return add(11, kind, label, want, false, '미실행 (격리 환경에 서명 함수 없음)', '미실행');
     const out = (await deviceGate(gateDb(approved, revoked), h, 'u', r)) ?? '통과';
     add(11, kind, label, want, out === want, out, '로컬');
   };

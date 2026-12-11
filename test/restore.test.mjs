@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { restoreNote } from '../api/notes.js';
+import { restoreNote } from '../src/restore.mjs';
 
 // 메모리 안의 가짜 테이블로 10단계 복구를 재현합니다. 실제 DB나 비밀값은 쓰지 않습니다.
 const hash = (title, content) => createHash('sha256').update(JSON.stringify([title, content])).digest('hex');

@@ -1,6 +1,10 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isDeepStrictEqual } from 'node:util';
+
+// 격리 환경에서 쓸 수 있도록 node:util 대신 키를 정렬한 JSON으로 결과를 비교합니다.
+const canonical = (value) => JSON.stringify(value, (_, v) => (v && typeof v === 'object' && !Array.isArray(v)
+  ? Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]])) : v));
+const sameResult = (a, b) => canonical(a) === canonical(b);
 
 const START = Date.UTC(2026, 9, 1, 0, 0, 0);
 const subject = 'learner_fixture';
@@ -32,7 +36,7 @@ export async function checkDetection(detect) {
   const results = [];
   for (const item of cases) {
     const actual = await detect(item.events);
-    const passed = isDeepStrictEqual(actual, item.expected);
+    const passed = sameResult(actual, item.expected);
     results.push({ name: item.name, passed: Boolean(passed) });
   }
   return results;
