@@ -1,4 +1,4 @@
-# BYTE BACK 방어전 자료실 R5
+# BYTE BACK 방어전 자료실 R6
 
 ## 현재 단계
 
@@ -9,6 +9,16 @@
 - `npm ci` 후 `npm run build -- --local`로 정적 빌드를 확인합니다. 실제 로그인을 확인하려면 Supabase Authentication의 Users에서 만든 실습 계정으로 배포 사이트에 로그인합니다. 로그인 뒤 메모를 추가·수정·삭제하고 로그아웃하면 로그인 화면으로 돌아옵니다.
 - 배포의 `/api/notes`는 비로그인 요청에 HTTP 401을 반환합니다. `/data.json`은 404를 유지하며 `/aleph.json`에는 배포 단계와 커밋이 표시됩니다. `/`에는 `X-Content-Type-Options: nosniff`가 설정돼 있습니다. 옛 공개 커밋과 배포 이력에는 1단계 자료가 남을 수 있습니다.
 - `bundle-notes.json`에 설명을 작성한 뒤 `npm run bundle`을 실행하면 현재 커밋의 제출 묶음이 `artifacts/submission.json`에 생성됩니다. 이 두 파일은 Git에 올리지 않습니다. 최종 판정은 방어전 상황실에서 확인합니다.
+
+## 6단계 · 등록한 기기만 자료실에 들어옵니다
+
+`src/decider.mjs`의 `device_registered` 규칙은 엔진이 전달한 `request.deviceRegistered`가 `true`일 때만 `allow`를 반환합니다. 값이 `false`이거나 없으면 `deny`와 이유 코드 `device_not_registered`로 거부합니다. 5단계의 로그인·세션·메모 API는 그대로입니다. 따로 설치할 접속 프로그램은 없습니다.
+
+확인 순서:
+
+1. `npm run decider:test`
+2. `통과 · 등록 기기의 정상 요청`과 `통과 · 미등록 기기의 가상 요청`이 함께 나오는지 봅니다.
+3. 이 명령은 가상 요청 연습입니다. 미등록 기기 공격은 심판이 따로 보냅니다.
 
 ## 시작 틀과 다음 단계
 

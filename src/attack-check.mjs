@@ -1,7 +1,7 @@
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
 export async function runAttackChecks(config) {
-  if (![1, 2, 3, 4, 5].includes(config.step)) throw new Error('이 단계의 점검을 src/attack-check.mjs에 구현해 주세요.');
+  if (![1, 2, 3, 4, 5, 6].includes(config.step)) throw new Error('이 단계의 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
     app = new URL(config.publicAppUrl);
@@ -18,11 +18,23 @@ export async function runAttackChecks(config) {
       redirect: 'error', signal: AbortSignal.timeout(10000),
     });
     const data = await response.json().catch(() => null);
-    return [{
+    const attempts = [{
       attackId: 'login_required',
       expected: '비로그인 요청이 401 또는 403과 JSON 오류를 반환',
       observed: `HTTP ${response.status}, JSON 오류 ${typeof data?.error === 'string' ? '있음' : '없음'}`,
     }];
+    if (config.step >= 6) {
+      // 로컬 판정기에 가상 요청을 실제로 넣은 결과만 적습니다. 심판 판정이 아닙니다.
+      const { checkDecider } = await import('../scripts/decider-test.mjs');
+      const { decide, RULE_IDS } = await import('./decider.mjs');
+      const results = await checkDecider({ decide, ruleIds: RULE_IDS });
+      attempts.push({
+        attackId: 'unregistered_device_local_fixture',
+        expected: '로컬 가상 요청에서 등록 기기는 allow, 미등록 기기는 deny·device_not_registered',
+        observed: results.map(item => `${item.name}: ${item.passed ? '통과' : '확인 필요'}`).join(', '),
+      });
+    }
+    return attempts;
   }
   const response = await fetch(new URL('/data.json', app), {
     redirect: 'error', signal: AbortSignal.timeout(10000),
