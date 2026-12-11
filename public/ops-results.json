@@ -1,0 +1,343 @@
+{
+  "generatedAt": "2026-12-11T02:37:47.931Z",
+  "deployedCommit": "2f529c43128e",
+  "summary": {
+    "total": 30,
+    "live": 10,
+    "local": 16,
+    "notRun": 4,
+    "mismatched": 0
+  },
+  "rows": [
+    {
+      "stage": 1,
+      "kind": "정상",
+      "request": "GET /",
+      "expected": "HTTP 200",
+      "actual": "HTTP 200",
+      "result": "기대와 같음",
+      "where": "배포",
+      "requestId": "icn1::s2bzs-1796956667203-17da1a005d1b",
+      "checkedAt": "2026-12-11T02:37:46.574Z"
+    },
+    {
+      "stage": 2,
+      "kind": "금지",
+      "request": "GET /data.json",
+      "expected": "HTTP 404",
+      "actual": "HTTP 404",
+      "result": "기대와 같음",
+      "where": "배포",
+      "requestId": "icn1::s2bzs-1796956667230-37ab0de2ea6d",
+      "checkedAt": "2026-12-11T02:37:46.591Z"
+    },
+    {
+      "stage": 3,
+      "kind": "금지",
+      "request": "GET /api/notes",
+      "expected": "HTTP 401",
+      "actual": "HTTP 401 AUTH_REQUIRED",
+      "result": "기대와 같음",
+      "where": "배포",
+      "requestId": "icn1::iad1::z25nx-1796956667260-9159669a93bb",
+      "checkedAt": "2026-12-11T02:37:46.815Z"
+    },
+    {
+      "stage": 4,
+      "kind": "금지",
+      "request": "GET /api/notes/942633a4-9c1a-4c82-b0fb-e78d2b06e1b9",
+      "expected": "HTTP 401",
+      "actual": "HTTP 401 AUTH_REQUIRED",
+      "result": "기대와 같음",
+      "where": "배포",
+      "requestId": "icn1::iad1::79pt8-1796956667466-05412b059b7c",
+      "checkedAt": "2026-12-11T02:37:47.030Z"
+    },
+    {
+      "stage": 5,
+      "kind": "금지",
+      "request": "GET /rest/v1/notes",
+      "expected": "HTTP 401",
+      "actual": "HTTP 401",
+      "result": "기대와 같음",
+      "where": "배포",
+      "requestId": "01a262f6-bf47-71fc-a4c4-cfaeb30056eb",
+      "checkedAt": "2026-12-11T02:37:47.084Z"
+    },
+    {
+      "stage": 5,
+      "kind": "금지",
+      "request": "POST /api/session",
+      "expected": "HTTP 403",
+      "actual": "HTTP 403 ORIGIN_DENIED",
+      "result": "기대와 같음",
+      "where": "배포",
+      "requestId": "icn1::iad1::fjzph-1796956667743-72966acbbb7c",
+      "checkedAt": "2026-12-11T02:37:47.304Z"
+    },
+    {
+      "stage": 6,
+      "kind": "정상",
+      "request": "등록 기기 GET /notes/:id",
+      "expected": "allow",
+      "actual": "allow approved",
+      "result": "기대와 같음",
+      "where": "로컬",
+      "requestId": "a8055142-fa6a-428d-9115-b8b3d0b04bd8",
+      "checkedAt": "2026-12-11T02:37:47.310Z"
+    },
+    {
+      "stage": 6,
+      "kind": "금지",
+      "request": "미등록 기기 GET /notes/:id",
+      "expected": "deny",
+      "actual": "deny device_not_registered",
+      "result": "기대와 같음",
+      "where": "로컬",
+      "requestId": "8e1562c9-f08b-4207-bd01-41eb54dcf10f",
+      "checkedAt": "2026-12-11T02:37:47.310Z"
+    },
+    {
+      "stage": 7,
+      "kind": "금지",
+      "request": "복합 이상 신호, 재인증 없음",
+      "expected": "step_up",
+      "actual": "step_up step_up_required",
+      "result": "기대와 같음",
+      "where": "로컬",
+      "requestId": "a80fd710-1a69-41af-af76-848e243fd477",
+      "checkedAt": "2026-12-11T02:37:47.311Z"
+    },
+    {
+      "stage": 7,
+      "kind": "정상",
+      "request": "복합 이상 신호, 120초 전 재인증",
+      "expected": "allow",
+      "actual": "allow approved",
+      "result": "기대와 같음",
+      "where": "로컬",
+      "requestId": "cda6a611-9f32-41e6-ad56-5627a5ba2bbd",
+      "checkedAt": "2026-12-11T02:37:47.311Z"
+    },
+    {
+      "stage": 8,
+      "kind": "금지",
+      "request": "구역 밖 GET /instructor/:id",
+      "expected": "deny",
+      "actual": "deny route_not_allowed",
+      "result": "기대와 같음",
+      "where": "로컬",
+      "requestId": "e8fc6925-b3e6-43b0-850e-c3f3a84bfd62",
+      "checkedAt": "2026-12-11T02:37:47.311Z"
+    },
+    {
+      "stage": 8,
+      "kind": "금지",
+      "request": "메모 전체 목록 GET /notes",
+      "expected": "deny",
+      "actual": "deny route_not_allowed",
+      "result": "기대와 같음",
+      "where": "로컬",
+      "requestId": "d0b22ffe-2c60-4a3d-b46b-a100edd39d03",
+      "checkedAt": "2026-12-11T02:37:47.311Z"
+    },
+    {
+      "stage": 8,
+      "kind": "금지",
+      "request": "GET /api/notices",
+      "expected": "HTTP 404",
+      "actual": "HTTP 404",
+      "result": "기대와 같음",
+      "where": "배포",
+      "requestId": "icn1::8wmfd-1796956667962-3276073d969d",
+      "checkedAt": "2026-12-11T02:37:47.325Z"
+    },
+    {
+      "stage": 9,
+      "kind": "정상",
+      "request": "10분 안 GET 120건",
+      "expected": "observe",
+      "actual": "observe",
+      "result": "기대와 같음",
+      "where": "로컬",
+      "requestId": "-",
+      "checkedAt": "2026-12-11T02:37:47.327Z"
+    },
+    {
+      "stage": 9,
+      "kind": "금지",
+      "request": "10분 안 GET 121건",
+      "expected": "propose_revocation",
+      "actual": "propose_revocation burst_read",
+      "result": "기대와 같음",
+      "where": "로컬",
+      "requestId": "-",
+      "checkedAt": "2026-12-11T02:37:47.327Z"
+    },
+    {
+      "stage": 10,
+      "kind": "금지",
+      "request": "POST /api/notes/942633a4-9c1a-4c82-b0fb-e78d2b06e1b9/restore",
+      "expected": "HTTP 401",
+      "actual": "HTTP 401 AUTH_REQUIRED",
+      "result": "기대와 같음",
+      "where": "배포",
+      "requestId": "icn1::iad1::fjzph-1796956667979-9e4d3ac96f68",
+      "checkedAt": "2026-12-11T02:37:47.533Z"
+    },
+    {
+      "stage": 10,
+      "kind": "정상",
+      "request": "고정 대상 가상 메모 복구",
+      "expected": "200, 내용 해시 = 사본",
+      "actual": "200, 해시 일치",
+      "result": "기대와 같음",
+      "where": "로컬",
+      "requestId": "-",
+      "checkedAt": "2026-12-11T02:37:47.655Z"
+    },
+    {
+      "stage": 10,
+      "kind": "금지",
+      "request": "대상 밖 메모 복구",
+      "expected": "404",
+      "actual": "404",
+      "result": "기대와 같음",
+      "where": "로컬",
+      "requestId": "-",
+      "checkedAt": "2026-12-11T02:37:47.655Z"
+    },
+    {
+      "stage": 11,
+      "kind": "정상",
+      "request": "GET /manifest.webmanifest",
+      "expected": "HTTP 200",
+      "actual": "HTTP 200",
+      "result": "기대와 같음",
+      "where": "배포",
+      "requestId": "icn1::ljgtq-1796956668322-777ac79e8fa7",
+      "checkedAt": "2026-12-11T02:37:47.699Z"
+    },
+    {
+      "stage": 11,
+      "kind": "금지",
+      "request": "GET /api/device",
+      "expected": "HTTP 401",
+      "actual": "HTTP 401 AUTH_REQUIRED",
+      "result": "기대와 같음",
+      "where": "배포",
+      "requestId": "icn1::iad1::kwzqz-1796956668352-8b7c594549e0",
+      "checkedAt": "2026-12-11T02:37:47.909Z"
+    },
+    {
+      "stage": 11,
+      "kind": "정상",
+      "request": "승인 기기 서명 PUT",
+      "expected": "통과",
+      "actual": "통과",
+      "result": "기대와 같음",
+      "where": "로컬",
+      "requestId": "-",
+      "checkedAt": "2026-12-11T02:37:47.912Z"
+    },
+    {
+      "stage": 11,
+      "kind": "금지",
+      "request": "서명 없는 PUT",
+      "expected": "DEVICE_SIGNATURE_REQUIRED",
+      "actual": "DEVICE_SIGNATURE_REQUIRED",
+      "result": "기대와 같음",
+      "where": "로컬",
+      "requestId": "-",
+      "checkedAt": "2026-12-11T02:37:47.912Z"
+    },
+    {
+      "stage": 11,
+      "kind": "금지",
+      "request": "서명 뒤 경로 변경",
+      "expected": "DEVICE_SIGNATURE_INVALID",
+      "actual": "DEVICE_SIGNATURE_INVALID",
+      "result": "기대와 같음",
+      "where": "로컬",
+      "requestId": "-",
+      "checkedAt": "2026-12-11T02:37:47.912Z"
+    },
+    {
+      "stage": 11,
+      "kind": "금지",
+      "request": "서명 뒤 본문 변경",
+      "expected": "DEVICE_SIGNATURE_INVALID",
+      "actual": "DEVICE_SIGNATURE_INVALID",
+      "result": "기대와 같음",
+      "where": "로컬",
+      "requestId": "-",
+      "checkedAt": "2026-12-11T02:37:47.913Z"
+    },
+    {
+      "stage": 11,
+      "kind": "금지",
+      "request": "미승인 기기 서명",
+      "expected": "DEVICE_NOT_APPROVED",
+      "actual": "DEVICE_NOT_APPROVED",
+      "result": "기대와 같음",
+      "where": "로컬",
+      "requestId": "-",
+      "checkedAt": "2026-12-11T02:37:47.913Z"
+    },
+    {
+      "stage": 11,
+      "kind": "금지",
+      "request": "회수된 기기 서명",
+      "expected": "DEVICE_NOT_APPROVED",
+      "actual": "DEVICE_NOT_APPROVED",
+      "result": "기대와 같음",
+      "where": "로컬",
+      "requestId": "-",
+      "checkedAt": "2026-12-11T02:37:47.913Z"
+    },
+    {
+      "stage": 3,
+      "kind": "정상",
+      "request": "로그인 + 승인 기기 GET /api/notes",
+      "expected": "HTTP 200",
+      "actual": "미실행 (README 11단계 수동 실측 참고, 요청 ID 없음)",
+      "result": "미실행",
+      "where": "미실행",
+      "requestId": "-",
+      "checkedAt": "-"
+    },
+    {
+      "stage": 4,
+      "kind": "금지",
+      "request": "로그인 + 승인 기기로 타인 메모 GET /api/notes/:id",
+      "expected": "HTTP 404",
+      "actual": "미실행 (README 11단계 수동 실측 참고, 요청 ID 없음)",
+      "result": "미실행",
+      "where": "미실행",
+      "requestId": "-",
+      "checkedAt": "-"
+    },
+    {
+      "stage": 10,
+      "kind": "정상",
+      "request": "시험 계정 B 로그인 + 승인 기기 POST /api/notes/:id/restore",
+      "expected": "HTTP 200",
+      "actual": "미실행 (README 11단계 수동 실측 참고, 요청 ID 없음)",
+      "result": "미실행",
+      "where": "미실행",
+      "requestId": "-",
+      "checkedAt": "-"
+    },
+    {
+      "stage": 11,
+      "kind": "금지",
+      "request": "로그인 + 회수 기기 서명 GET /api/notes",
+      "expected": "HTTP 403 DEVICE_NOT_APPROVED",
+      "actual": "미실행 (README 11단계 수동 실측 참고, 요청 ID 없음)",
+      "result": "미실행",
+      "where": "미실행",
+      "requestId": "-",
+      "checkedAt": "-"
+    }
+  ]
+}
