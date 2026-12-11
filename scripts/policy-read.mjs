@@ -1,8 +1,7 @@
 // 10단계 안전 정책 사본을 읽기만 하는 부분입니다. 제출 묶음(심판 격리 환경)이 이 파일만 불러옵니다.
-// 파일은 readFileSync로 읽고, 정책 SQL 목록은 git이 추적하는 파일에서 가져옵니다. 쓰기 기능은 scripts/policy-backup.mjs에 있습니다.
-import { execFileSync } from 'node:child_process';
+// 파일은 node:fs로 읽기만 합니다(정책 SQL 목록은 supabase/migrations 폴더를 이름순으로 읽음). 쓰기 기능은 scripts/policy-backup.mjs에 있습니다.
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,9 +12,7 @@ export const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 export const read = (path) => readFileSync(path, 'utf8').replace(/\r\n/gu, '\n');
 const readOrNull = (path) => { try { return read(path); } catch { return null; } };
 
-const migrationNames = () => execFileSync('git', ['-C', root, 'ls-files', '--', 'supabase/migrations'], {
-  encoding: 'utf8', timeout: 5000, windowsHide: true,
-}).split(/\r?\n/u).filter(name => name.endsWith('.sql')).map(name => name.split('/').pop()).sort();
+const migrationNames = () => readdirSync(join(root, 'supabase', 'migrations')).filter(name => name.endsWith('.sql')).sort();
 
 // 운영 저장소에서 안전 정책만 골라 { 사본 경로: 내용 }으로 읽습니다.
 export function livePolicy() {
