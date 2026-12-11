@@ -1,7 +1,7 @@
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
 export async function runAttackChecks(config) {
-  if (![1, 2, 3, 4, 5, 6].includes(config.step)) throw new Error('이 단계의 점검을 src/attack-check.mjs에 구현해 주세요.');
+  if (![1, 2, 3, 4, 5, 6, 7].includes(config.step)) throw new Error('이 단계의 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
     app = new URL(config.publicAppUrl);
@@ -30,7 +30,7 @@ export async function runAttackChecks(config) {
       const results = await checkDecider({ decide, ruleIds: RULE_IDS });
       attempts.push({
         attackId: 'unregistered_device_local_fixture',
-        expected: '로컬 가상 요청에서 등록 기기는 allow, 미등록 기기는 deny·device_not_registered',
+        expected: '로컬 가상 요청에서 등록 기기 allow, 미등록 기기 deny, 7단계부터 복합 이상 step_up·재인증 후 allow',
         observed: results.map(item => `${item.name}: ${item.passed ? '통과' : '확인 필요'}`).join(', '),
       });
     }
