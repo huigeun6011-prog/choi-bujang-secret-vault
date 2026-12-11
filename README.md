@@ -224,7 +224,7 @@
 |  | 자료실 API `api/notes.js`, `api/session.js`, `src/verify-login.mjs`, `src/session-cookies.mjs` |
 |  | 복구 `src/restore.mjs`(`restoreNote`), `scripts/policy-backup.mjs`, `policy-backup/` |
 |  | 접속 앱과 기기 승인: `public/`, `src/device.mjs`, `src/device-api.mjs` |
-|  | 작전실 `src/ops.mjs`, 시험표 `scripts/ops-check.mjs`, DB 마이그레이션 `supabase/migrations/` |
+|  | 작전실 `src/ops.mjs`, 시험표 `scripts/ops-check.mjs`(점검)·`scripts/ops-report.mjs`(파일 쓰기), 정책 사본 읽기 `scripts/policy-read.mjs`, DB 마이그레이션 `supabase/migrations/` |
 
 ### 검사 커밋과 과거 실측 커밋
 

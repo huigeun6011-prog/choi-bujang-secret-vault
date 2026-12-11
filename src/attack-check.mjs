@@ -76,7 +76,7 @@ export async function runAttackChecks(config) {
         observed: 'not_run: 쓰기(POST) 요청이라 제출 묶음에서는 보내지 않음. npm run ops:check로 배포에 보낸 결과는 docs/OPS_RESULTS.md',
       });
       // 로컬 정책 사본을 해시로 다시 읽고 현재 운영 정책과 대조한 결과입니다.
-      const { verifiedBackup, livePolicy, policyDiff } = await import('../scripts/policy-backup.mjs');
+      const { verifiedBackup, livePolicy, policyDiff } = await import('../scripts/policy-read.mjs');
       let observed;
       try {
         const changes = policyDiff(verifiedBackup().files, livePolicy());

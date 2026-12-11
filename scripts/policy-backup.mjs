@@ -4,68 +4,23 @@
 //   node scripts/policy-backup.mjs simulate            시험 사본을 만들고 규칙 한 줄을 일부러 바꾸기
 //   node scripts/policy-backup.mjs diff                검증한 사본과 시험 정책의 차이 보기
 //   node scripts/policy-backup.mjs restore [--yes]     바뀔 항목을 보여 주고, --yes일 때만 시험 정책을 되돌리기
-import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  backupDir, livePolicy, manifestPath, policyDiff, readTree, root, sha256, verifiedBackup,
+} from './policy-read.mjs';
 
-const root = resolve(import.meta.dirname, '..');
-const backupDir = join(root, 'policy-backup');
+export { livePolicy, policyDiff, verifiedBackup };
+
 const testDir = join(root, 'policy-test');
-const manifestPath = join(backupDir, 'manifest.json');
-const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 const read = (path) => readFileSync(path, 'utf8').replace(/\r\n/gu, '\n');
-
-// 운영 저장소에서 안전 정책만 골라 { 사본 경로: 내용 }으로 읽습니다.
-export function livePolicy() {
-  const files = { 'src/decider.mjs': read(join(root, 'src', 'decider.mjs')) };
-  const { allowedRoutes } = JSON.parse(read(join(root, 'aleph.config.json')));
-  files['allowedRoutes.json'] = `${JSON.stringify(allowedRoutes, null, 2)}\n`;
-  for (const name of readdirSync(join(root, 'supabase', 'migrations')).filter(n => n.endsWith('.sql')).sort()) {
-    files[`supabase/migrations/${name}`] = read(join(root, 'supabase', 'migrations', name));
-  }
-  return files;
-}
-
-function readTree(dir, paths) {
-  return Object.fromEntries(paths.map(path => [path, existsSync(join(dir, path)) ? read(join(dir, path)) : null]));
-}
 
 function writeTree(dir, files) {
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text, 'utf8');
   }
-}
-
-// 사본이 없거나 하나라도 해시가 맞지 않으면 중단합니다.
-export function verifiedBackup() {
-  if (!existsSync(manifestPath)) throw new Error('검증한 정책 사본이 없습니다. snapshot을 먼저 실행하세요.');
-  const manifest = JSON.parse(read(manifestPath));
-  const files = readTree(join(backupDir, 'files'), Object.keys(manifest.files));
-  for (const [path, hash] of Object.entries(manifest.files)) {
-    if (files[path] === null || sha256(files[path]) !== hash) throw new Error(`정책 사본 해시가 맞지 않습니다: ${path}`);
-  }
-  return { manifest, files };
-}
-
-// 줄 단위로 사본에만 있는 줄(-)과 시험 정책에만 있는 줄(+)을 보여 줍니다.
-export function policyDiff(expected, actual) {
-  const changes = [];
-  for (const path of new Set([...Object.keys(expected), ...Object.keys(actual)])) {
-    const before = expected[path] ?? null;
-    const after = actual[path] ?? null;
-    if (before === after) continue;
-    const a = (before ?? '').split('\n');
-    const b = (after ?? '').split('\n');
-    changes.push({
-      path,
-      status: before === null ? 'added' : after === null ? 'missing' : 'changed',
-      removed: a.filter(line => !b.includes(line)),
-      added: b.filter(line => !a.includes(line)),
-    });
-  }
-  return changes;
 }
 
 const print = (changes) => {
