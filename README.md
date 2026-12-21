@@ -274,3 +274,13 @@
 1단계는 본인의 공개 GitHub 저장소와 Vercel 배포를 만들고, `/data.json`에 실습용 가상 자료가 보이는 상태를 제출하는 단계였습니다. `vercel.json`은 `public` 디렉터리를 배포하며, 빌드는 Vercel의 GitHub 저장소·커밋·URL 정보로 `/aleph.json`을 생성합니다. 해당 정보가 없는 운영 빌드는 실패합니다. 심판은 공개 저장소의 커밋과 실제 배포도 확인합니다.
 
 이후 단계는 [AGENTS.md](AGENTS.md)와 단계별 안내를 따릅니다. `src/decider.mjs`와 `src/detect.mjs`의 로컬 시험은 운영 심판 결과와 별개입니다.
+
+## 13~21단계 · 케셰브 보안 Agent (`on-client/`)
+
+- **목적**: 회사 직원이 자기 로그인 상태, 업무 앱 접속 판정, 접속 기록과 보안 경보를 확인하는 보안 화면입니다.
+- **기능**: 사용자·기기·세션, 접속 판정, 접속 기록·XDR 경보, 알림·점검 정보, AI 연결 점검·사건 설명·조치 상태, 패키지 취약점 조회 결과를 표시합니다.
+- **구성**: 브라우저(`public/`, `student/extension.mjs`) → 로컬 앱 서버(`src/server.mjs`) → 접속·XDR 서버, CLCO 수업용 AI, OSV. 실제 외부 연결은 확인하지 않았습니다.
+- **지원 환경**: Windows 11, Node.js 22~24(기준 24.19.0, 실제 확인 24.22.1), 앱 0.2.21.
+- **실행**: `cd on-client` 후 `npm run demo`, 브라우저에서 `http://127.0.0.1:5189`.
+
+구성도(Mermaid), 실행 절차, 제공·학생 작성 구분, 장애 안내, 미확인 항목은 [on-client/docs/STUDENT_RUNBOOK.md](on-client/docs/STUDENT_RUNBOOK.md)에 있습니다.
