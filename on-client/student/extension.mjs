@@ -208,6 +208,31 @@ const ACTION_LINES = {
   error: '요청이 처리되지 않았습니다 (error)',
 };
 
+// 20단계: 설치 버전의 OSV 대조 결과. 조회 실패·미조회는 '취약점 없음'이 아닙니다.
+const SCAN_LABELS = {
+  complete: '모두 조회', partial: '일부 조회 실패', not_checked: '아직 조회 안 함',
+  not_configured: '조회 준비 미완료', unverifiable: 'lock 파일 확인 불가',
+};
+const PACKAGE_LABELS = { known_vulnerabilities: '알려진 항목 있음', none_found: '알려진 항목 없음', unverifiable: '조회 확인 불가' };
+
+function packageRow(pkg) {
+  const row = node('li');
+  row.dataset.studentPackageName = pkg.name;
+  row.dataset.studentPackageVersion = pkg.version;
+  row.append(node('p', `${pkg.name} ${pkg.version} · ${labelOf(PACKAGE_LABELS, pkg.status)}`));
+  row.append(node('p', `출처: ${pkg.source ?? '확인 불가'} · 확인 시각: ${pkg.checkedAt ?? '확인 불가'}`));
+  const found = pkg.vulnerabilities ?? [];
+  if (pkg.status === 'unverifiable') {
+    row.append(node('p', found.length ? '일부 확인·전체 조회 확인 불가: 받은 ID 는 남겨 둡니다' : '조회하지 못했으며 취약점이 없다는 뜻이 아닙니다'));
+  }
+  if (found.length) {
+    const list = node('ul');
+    for (const v of found) list.append(node('li', `${v.id} · 수정 시각 ${v.modified ?? '확인 불가'}`));
+    row.append(list);
+  }
+  return row;
+}
+
 export function createStudentView() {
   // 걸러 보기 선택만 기억합니다. 목록과 상세는 새 자료가 오면 새로 그립니다.
   const filters = { kind: 'all', appId: 'all', access: 'all' };
@@ -306,7 +331,32 @@ export function createStudentView() {
       );
       return root;
     },
-    renderVulnerabilities() { return '학생 구현 대기: 정확한 설치 버전·OSV 출처·조회 시각·부분 결과·조회 실패를 구분하세요.'; },
+    // 호출마다 새로 그리므로 오류·조회 중에는 이전 표가 남지 않습니다.
+    renderVulnerabilities({ status, mode, data, error } = {}) {
+      const root = node('div');
+      const modeText = mode === 'connected' || status === 'idle' || status === 'loading' ? null : MODE_LABELS[mode] ?? MODE_LABELS.unknown;
+      if (modeText) root.append(node('p', modeText, 'tag'));
+      const line = (text) => root.append(node('p', text));
+      if (status === 'idle') line('조회 전 (idle)');
+      else if (status === 'loading') line('조회 중 (loading)');
+      else if (status === 'error') {
+        line(`조회 실패: ${error?.message ?? '확인 불가'}`);
+        line('취약점이 없다는 뜻이 아닙니다. 설치 패키지 조회 버튼으로 직접 다시 조회하세요');
+      } else if (status === 'ok' && data) {
+        line(`전체 조회 상태: ${labelOf(SCAN_LABELS, data.status)}`);
+        line(`lockfileVersion: ${data.lockfileVersion ?? '확인 불가'}`);
+        line(`lockfileHash: ${data.lockfileHash ?? '확인 불가'}`);
+        line(`확인 시각: ${data.checkedAt ?? '확인 불가'}`);
+        const packages = data.packages ?? [];
+        if (!packages.length) line('표시할 패키지가 없습니다. 취약점이 없다는 뜻이 아닙니다');
+        else {
+          const list = node('ul');
+          for (const pkg of packages) list.append(packageRow(pkg));
+          root.append(list);
+        }
+      } else line('확인 불가 (unknown)');
+      return root;
+    },
     // 호출마다 새 화면을 만들므로 이전 오류나 성공 결과가 남지 않습니다. idle 이 오면 점검 전으로 돌아갑니다.
     renderAiConnection({ status, mode, data, error, checkedAt } = {}) {
       const root = node('div');
