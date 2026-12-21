@@ -5,7 +5,8 @@ const DEVICE_LABELS = { compliant: '보안 기준 충족', noncompliant: '보안
 const SESSION_LABELS = { active: '활성', expired: '만료', revoked: '철회됨', unknown: '확인 불가' };
 const MODE_LABELS = { demo: '예제 자료', disconnected: '연결 없음', unknown: '확인 불가' };
 
-const labelOf = (table, value) => table[value] ?? '확인 불가';
+// 한국어 뜻 옆에 서버가 준 원래 코드도 함께 보여 줍니다.
+const labelOf = (table, value) => `${table[value] ?? '확인 불가'} (${value ?? '값 없음'})`;
 
 function node(tag, text, className) {
   const el = document.createElement(tag);
@@ -49,7 +50,7 @@ export function createStudentView() {
       root.append(
         section('현재 로그인', me, (d) => [
           `사용자: ${d.user?.label ?? d.user?.id ?? '확인 불가'}`,
-          `기기: ${d.device?.label ?? d.device?.id ?? '확인 불가'} (${labelOf(DEVICE_LABELS, d.device?.status)})`,
+          `기기: ${d.device?.label ?? d.device?.id ?? '확인 불가'} · ${labelOf(DEVICE_LABELS, d.device?.status)}`,
           `세션: ${labelOf(SESSION_LABELS, d.session?.status)}`,
         ]),
         section('내 기기', devices, (list) => list.map((d) => `${d.label ?? d.id}: ${labelOf(DEVICE_LABELS, d.status)}`)),
