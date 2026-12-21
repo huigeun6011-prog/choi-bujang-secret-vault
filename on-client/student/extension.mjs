@@ -154,6 +154,22 @@ function diagnosticsBox(res) {
   return box;
 }
 
+// 17단계: AI 연결 점검의 실패 원인. 원문 오류나 열쇠는 쓰지 않고 code 로만 나눕니다.
+const AI_CAUSES = [
+  ['권한 준비 중·확인 불가: 담당자에게 계정 연결과 앱 권한 확인을 요청하세요 (학생 코드의 잘못이 아닙니다)', ['ON_AI_PROVISIONING_PENDING', 'ON_AI_TRANSPORT_PENDING', 'ON_AI_AUTHORIZATION_CHANGED', 'AI_REQUEST_UNVERIFIED', 'SERVICE_UNAVAILABLE']],
+  ['인증 실패: 계정 연결을 다시 확인하고 담당자에게 확인하세요', ['WB_CLCO_AUTH_REQUIRED', 'WB_CLCO_INVALID_TOKEN']],
+  ['접근 제한: 계정 연결을 다시 확인하고 담당자에게 확인하세요', ['WB_CLCO_ACCESS_BLOCKED']],
+  ['사용량·이용 한도: 담당자에게 확인하세요', ['WB_CLCO_COHORT_BUDGET_EXHAUSTED', 'WB_CLCO_LIMIT_REACHED']],
+  ['이용 시간 아님: 이용 시간을 확인하세요', ['WB_CLCO_SESSION_CLOSED']],
+  ['요청 제한: 잠시 뒤 직접 다시 점검하세요', ['WB_CLCO_RATE_LIMITED']],
+  ['시간 초과: 잠시 뒤 직접 다시 점검하세요', ['WB_CLCO_TIMEOUT', 'REQUEST_TIMEOUT', 'ENGINE_TIMEOUT', 'TIMEOUT']],
+  ['네트워크 오류: 잠시 뒤 직접 다시 점검하세요', ['WB_CLCO_NETWORK_ERROR', 'WB_CLCO_SERVER_UNAVAILABLE']],
+  ['취소됨: 이전 결과는 현재 결과가 아닙니다', ['WB_CLCO_CANCELLED', 'CANCELLED', 'REQUEST_CANCELLED']],
+  ['쓸 수 있는 모델 없음: 담당자에게 모델 허용 설정 확인을 요청하세요', ['ON_AI_MODEL_LIST_EMPTY', 'MODEL_NOT_CONFIGURED']],
+];
+const AUTH_LABELS = { test: '시험 연결 점검', verified: '앱 권한 확인 후 점검' };
+const AI_RECHECK_GUIDE = '자동으로 다시 점검하지 않습니다. 다시 점검하려면 현재 API 연결 점검 버튼을 직접 누르세요';
+
 export function createStudentView() {
   // 걸러 보기 선택만 기억합니다. 목록과 상세는 새 자료가 오면 새로 그립니다.
   const filters = { kind: 'all', appId: 'all', access: 'all' };
@@ -253,8 +269,44 @@ export function createStudentView() {
       return root;
     },
     renderVulnerabilities() { return '학생 구현 대기: 정확한 설치 버전·OSV 출처·조회 시각·부분 결과·조회 실패를 구분하세요.'; },
-    renderAiConnection() { return '학생 구현 대기: 모델 응답 점검과 실제 사건 설명을 구분하고 AI 오류·취소·수동 복구를 안내하세요.'; },
-    renderExplanation() { return '학생 구현 대기: 선택한 사건의 근거·규칙·현재 상태와 AI 설명을 연결하세요. 제안은 자동 실행하지 않습니다.'; },
+    // 호출마다 새 화면을 만들므로 이전 오류나 성공 결과가 남지 않습니다. idle 이 오면 점검 전으로 돌아갑니다.
+    renderAiConnection({ status, mode, data, error, checkedAt } = {}) {
+      const root = node('div');
+      const modeText = mode === 'connected' || status === 'idle' || status === 'loading' ? null : MODE_LABELS[mode] ?? MODE_LABELS.unknown;
+      if (modeText) root.append(node('p', modeText, 'tag'));
+      const line = (text) => root.append(node('p', text));
+      if (status === 'idle') line('AI 연결 점검 전 (idle)');
+      else if (status === 'loading') line('AI 연결 점검 중 (loading)');
+      else if (status === 'ok') {
+        line(`${labelOf(AUTH_LABELS, data?.audienceAuthorization)} · 쓸 수 있는 모델 수 ${data?.modelCount ?? '확인 불가'}`);
+        line(`확인 시각: ${checkedAt ?? '확인 불가'}`);
+        line('연결만 점검했습니다. 사건 설명은 아직 실행하지 않았으며, 모델 목록 응답은 사건 설명이 아닙니다');
+        line(AI_RECHECK_GUIDE);
+      } else if (status === 'error') {
+        const cause = AI_CAUSES.find(([, codes]) => codes.includes(error?.code))?.[0] ?? '원인 확인 불가: 담당자에게 확인하세요';
+        line(`AI 연결 점검 실패 (${error?.code ?? 'UNVERIFIED'}): ${error?.message ?? '확인 불가'}`);
+        line(cause);
+        line(AI_RECHECK_GUIDE);
+      } else line('AI 연결 확인 불가 (unknown)');
+      return root;
+    },
+    renderExplanation({ event, explanation, checkedAt } = {}) {
+      const root = node('div');
+      const line = (text) => root.append(node('p', text));
+      const status = explanation?.status;
+      if (!event) line('설명을 요청한 사건이 없습니다. 보안 기록에서 AI 설명 요청을 직접 누르세요');
+      else if (status === 'loading') line(`사건 ${event.id} 설명 요청 중 (loading)`);
+      else if (status === 'ok') {
+        root.dataset.studentExplanationEvent = event.id;
+        line(`사건 ID: ${event.id}`);
+        line(explanation.data?.summary ?? '설명 요약 확인 불가');
+        line(`확인 시각: ${checkedAt ?? '확인 불가'}`);
+      } else if (status === 'error') {
+        line(`사건 ${event.id} 설명 실패 (${explanation.error?.code ?? 'UNVERIFIED'}): ${explanation.error?.message ?? '확인 불가'}`);
+        line('보안 기록은 그대로입니다');
+      } else line(`사건 ${event.id} 설명 요청 전 (idle)`);
+      return root;
+    },
     renderAction() { return '학생 구현 대기: 현재 사건·조치·실제 대상·사람 확인·ACK와 원천 효과·unknown을 구분하세요.'; },
   };
 }
