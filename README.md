@@ -284,3 +284,5 @@
 - **실행**: `cd on-client` 후 `npm run demo`, 브라우저에서 `http://127.0.0.1:5189`.
 
 구성도(Mermaid), 실행 절차, 제공·학생 작성 구분, 장애 안내, 미확인 항목은 [on-client/docs/STUDENT_RUNBOOK.md](on-client/docs/STUDENT_RUNBOOK.md)에 있습니다.
+
+**버전: 0.2.21 기반 검증 중 버전 (v1.0 아님).** 새 폴더 실행 결과와 미확인 항목은 [on-client/docs/STUDENT_REPRO_LOG.md](on-client/docs/STUDENT_REPRO_LOG.md)에 있습니다.
