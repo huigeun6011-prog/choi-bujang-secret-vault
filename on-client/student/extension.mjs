@@ -170,6 +170,29 @@ const AI_CAUSES = [
 const AUTH_LABELS = { test: '시험 연결 점검', verified: '앱 권한 확인 후 점검' };
 const AI_RECHECK_GUIDE = '자동으로 다시 점검하지 않습니다. 다시 점검하려면 현재 API 연결 점검 버튼을 직접 누르세요';
 
+// 18단계: AI 설명은 고른 기록의 근거·규칙·상태와 맞을 때만 보여 줍니다.
+const STATE_TITLES = { access: '접속', session: '세션', device: '기기' };
+
+// 설명을 쓸 수 없는 까닭. 쓸 수 있으면 null.
+function rejectReason(event, data) {
+  if (data?.executed !== false || data?.requiresHumanConfirmation !== true) return '이미 실행했다고 답했거나 사람 확인 조건이 없는 설명은 쓸 수 없습니다';
+  const known = new Set((event.evidence ?? []).map((e) => e.id));
+  const cites = (ids) => Array.isArray(ids) && ids.length > 0 && ids.every((id) => known.has(id));
+  if (!known.size) return '이 기록에는 근거가 없어 설명할 수 없습니다 (근거 부족)';
+  const proposals = data.proposals;
+  if (!cites(data.evidenceIds) || !Array.isArray(proposals) || !proposals.every((p) => cites(p.evidenceIds))) return '근거가 맞지 않습니다: 이 기록에 없는 근거이거나 인용한 근거가 없습니다';
+  if (!proposals.every((p) => event.supportedActions?.includes(p.action))) return '원천이 지원하지 않는 조치를 제안해 쓸 수 없습니다';
+  return null;
+}
+
+function textList(title, rows) {
+  const box = node('section');
+  const list = node('ul');
+  for (const row of rows.length ? rows : ['없음']) list.append(node('li', row));
+  box.append(node('h4', title), list);
+  return box;
+}
+
 export function createStudentView() {
   // 걸러 보기 선택만 기억합니다. 목록과 상세는 새 자료가 오면 새로 그립니다.
   const filters = { kind: 'all', appId: 'all', access: 'all' };
@@ -294,17 +317,41 @@ export function createStudentView() {
       const root = node('div');
       const line = (text) => root.append(node('p', text));
       const status = explanation?.status;
-      if (!event) line('설명을 요청한 사건이 없습니다. 보안 기록에서 AI 설명 요청을 직접 누르세요');
-      else if (status === 'loading') line(`사건 ${event.id} 설명 요청 중 (loading)`);
-      else if (status === 'ok') {
-        root.dataset.studentExplanationEvent = event.id;
-        line(`사건 ID: ${event.id}`);
-        line(explanation.data?.summary ?? '설명 요약 확인 불가');
-        line(`확인 시각: ${checkedAt ?? '확인 불가'}`);
-      } else if (status === 'error') {
-        line(`사건 ${event.id} 설명 실패 (${explanation.error?.code ?? 'UNVERIFIED'}): ${explanation.error?.message ?? '확인 불가'}`);
-        line('보안 기록은 그대로입니다');
-      } else line(`사건 ${event.id} 설명 요청 전 (idle)`);
+      if (!event) { line('보안 기록에서 기록을 먼저 고르세요'); return root; }
+      if (explanation?.mode && explanation.mode !== 'connected') root.append(node('p', MODE_LABELS[explanation.mode] ?? MODE_LABELS.unknown, 'tag'));
+      if (status === 'loading') { line(`사건 ${event.id} 설명 요청 중 (loading)`); return root; }
+      if (status === 'error') {
+        line(`사건 ${event.id} AI 설명 실패 (${explanation.error?.code ?? 'UNVERIFIED'}): ${explanation.error?.message ?? '확인 불가'}`);
+        line('기록은 그대로입니다. 과제 실패가 아닙니다');
+        return root;
+      }
+      if (status !== 'ok') { line(`사건 ${event.id} 설명 요청 전 (idle)`); return root; }
+
+      const data = explanation.data;
+      const reason = rejectReason(event, data);
+      if (reason) {
+        line(`사건 ${event.id}: 이 AI 설명은 쓸 수 없습니다. ${reason}`);
+        line('기록은 그대로입니다');
+        return root;
+      }
+      root.dataset.studentExplanationEvent = event.id;
+      line(`사건 ID: ${event.id}`);
+      line(`확인 시각: ${checkedAt ?? '확인 불가'}`);
+      const evidence = new Map(event.evidence.map((e) => [e.id, e.text]));
+      const unknown = Object.entries(STATE_TITLES).filter(([key]) => event.state?.[key] === 'unknown');
+      root.append(
+        node('h3', 'AI 설명(참고용)'),
+        node('p', data.summary),
+        textList('인용한 근거', data.evidenceIds.map((id) => `${id} — ${evidence.get(id)}`)),
+        textList('규칙', (event.rules ?? []).map((r) => `${r.id} — ${r.text}`)),
+        textList('확인할 수 없는 상태', unknown.map(([, title]) => `${title}: 확인 불가(unknown)`)),
+      );
+      if (!data.proposals.length) {
+        line(event.supportedActions?.length ? 'AI 가 제안한 조치가 없습니다' : '원천이 지원하는 조치가 없어 제안이 없습니다(정상)');
+      } else {
+        root.append(textList('AI 제안', data.proposals.map((p) => `${p.action} — ${p.reason} (근거 ${p.evidenceIds.join(', ')})`)));
+        line('사람 확인이 필요하며 실행되지 않았습니다');
+      }
       return root;
     },
     renderAction() { return '학생 구현 대기: 현재 사건·조치·실제 대상·사람 확인·ACK와 원천 효과·unknown을 구분하세요.'; },
