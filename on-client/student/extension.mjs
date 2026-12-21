@@ -193,6 +193,21 @@ function textList(title, rows) {
   return box;
 }
 
+// 19단계: 제안·사람 확인·서버 접수(ACK)·원천 효과를 서로 다른 문장으로 보여 줍니다.
+const ACTION_LINES = {
+  idle: '아직 미실행 (idle)',
+  loading: '원천에 확인하는 중 (loading). 결과는 아직 없습니다',
+  prepared: '준비됨·미실행 (prepared). 제공 화면의 확인 버튼을 사람이 직접 눌러야 전달됩니다',
+  executing: '서버에 전달 중 (executing). 결과는 아직 확인되지 않았습니다',
+  pending: '서버 접수·처리 중 (pending). 서버가 받았다는 것(ACK)은 효과가 아닙니다',
+  succeeded: '효과 확인 (succeeded)',
+  denied: '거절 (denied): 원천이 조치를 허용하지 않았습니다',
+  failed: '실패 (failed): 원천에서 처리하지 못했습니다',
+  unknown: '결과 불명 (unknown). 효과 없음으로도 성공으로도 판단하지 마세요. 다시 집행하지 말고 원천 결과만 재조회 버튼으로 확인하세요',
+  expired: '확인 기한 지남 (expired). 조치를 다시 준비하세요',
+  error: '요청이 처리되지 않았습니다 (error)',
+};
+
 export function createStudentView() {
   // 걸러 보기 선택만 기억합니다. 목록과 상세는 새 자료가 오면 새로 그립니다.
   const filters = { kind: 'all', appId: 'all', access: 'all' };
@@ -354,6 +369,37 @@ export function createStudentView() {
       }
       return root;
     },
-    renderAction() { return '학생 구현 대기: 현재 사건·조치·실제 대상·사람 확인·ACK와 원천 효과·unknown을 구분하세요.'; },
+    renderAction({ status, event, actionId, target, receipt, observation, message, confirmationExpiresAt, error } = {}) {
+      const root = node('div');
+      const line = (text) => root.append(node('p', text));
+      // 영수증이 지금 고른 사건·조치의 것이 아니면 결과를 보여 주지 않습니다.
+      if ((receipt?.eventId && receipt.eventId !== event?.id) || (receipt?.actionId && receipt.actionId !== actionId)) {
+        line('결과 불명 (unknown): 영수증이 현재 사건·조치와 맞지 않습니다');
+        return root;
+      }
+      // 원천 효과가 관측되지 않은 succeeded 는 성공으로 적지 않습니다.
+      const shown = status === 'succeeded' && observation?.effectApplied !== true ? 'unknown' : status;
+      line(Object.hasOwn(ACTION_LINES, shown) ? ACTION_LINES[shown] : '조치 상태 확인 불가 (unknown)');
+      if (shown === 'succeeded') line(`관측 시각: ${observation.observedAt ?? '확인 불가'} · effectApplied: true`);
+      if (status === 'idle' && message) line(message);
+      if (event) {
+        line(`사건 ID: ${event.id}`);
+        line(`근거 ID: ${(event.evidence ?? []).map((e) => e.id).join(', ') || '없음'}`);
+        if (!event.supportedActions?.length) line('원천이 지원하는 조치가 없어 조치 준비 버튼이 없는 것이 정상입니다');
+      }
+      if (actionId) line(`조치: ${actionId}`);
+      if (target) line(`실제 대상: ${target.id} · 세대 ${target.generation}`);
+      if (receipt?.requestId) line(`요청 ID: ${receipt.requestId}`);
+      if (receipt?.receiptId) line(`receiptId: ${receipt.receiptId}`);
+      if (receipt?.version) line(`버전: ${receipt.version}`);
+      if (receipt?.superseded) line('이전 조회는 최신 결과를 대신하지 않습니다 (superseded)');
+      if (confirmationExpiresAt) line(`사람 확인 기한: ${confirmationExpiresAt}`);
+      if (error) line(`원인 (${error.code ?? 'UNVERIFIED'}): ${error.message ?? '확인 불가'}`);
+      if (event && receipt?.requestId) {
+        root.dataset.studentActionEvent = event.id;
+        root.dataset.studentActionRequest = receipt.requestId;
+      }
+      return root;
+    },
   };
 }
