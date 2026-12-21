@@ -58,6 +58,13 @@ function eventDetail(event) {
     node('p', `세션 상태: ${labelOf(SESSION_LABELS, event.state?.session)}`),
     node('p', `기기 상태: ${labelOf(DEVICE_LABELS, event.state?.device)}`),
   );
+  // 16단계: 연결되지 않은 조치. 누를 수 없고 어떤 요청도 보내지 않습니다.
+  for (const action of event.supportedActions ?? []) {
+    const button = node('button', `${action} 미지원`);
+    button.type = 'button';
+    button.disabled = true;
+    box.append(button, node('p', `${action}: 아직 지원하지 않는 조치입니다. 조치 실행 연결은 준비 중이며 아무것도 실행되지 않았습니다.`));
+  }
   return box;
 }
 
@@ -91,6 +98,60 @@ function filterSelect(name, values, current, onPick) {
   select.addEventListener('change', () => onPick(select.value));
   label.append(select);
   return label;
+}
+
+// 16단계: 기기·세션·알림·점검 정보.
+const RETRY_GUIDE = '다시 시도는 위쪽 다시 불러오기 버튼을 직접 누르세요';
+
+function resourceBox(title, res, emptyText, rowText) {
+  const box = node('section');
+  box.append(node('h3', title));
+  if (res?.status === 'loading') box.append(node('p', `${title} 불러오는 중`));
+  else if (res?.status === 'error') {
+    const timeout = /TIMEOUT/.test(res.error?.code ?? '') ? ' (시간 초과)' : '';
+    box.append(node('p', `${title}을(를) 불러오지 못했습니다${timeout}: ${res.error?.message ?? '확인 불가'}`), node('p', RETRY_GUIDE));
+  } else if (res?.status === 'ok' && Array.isArray(res.data)) {
+    if (!res.data.length) box.append(node('p', emptyText));
+    else {
+      const list = node('ul');
+      for (const row of res.data) list.append(node('li', rowText(row)));
+      box.append(list);
+    }
+  } else box.append(node('p', `${title} 확인 불가 (unknown)`));
+  return box;
+}
+
+// 화면과 복사에 쓰는 값은 여기 적은 항목뿐입니다. 응답의 다른 필드는 옮기지 않습니다.
+function safeDiagnostics(d) {
+  return [
+    ['requestId', d?.requestId], ['component', d?.component], ['version', d?.version], ['checkedAt', d?.checkedAt],
+    ['engine.mode', d?.engine?.mode], ['engine.code', d?.engine?.code],
+  ].map(([name, value]) => `${name}: ${value ?? '확인 불가'}`);
+}
+
+function diagnosticsBox(res) {
+  const box = node('section');
+  box.append(node('h3', '연결 점검 도움정보'));
+  const ok = res?.status === 'ok';
+  const lines = ok ? safeDiagnostics(res.data) : [];
+  if (ok) for (const text of lines) box.append(node('p', text));
+  else if (res?.status === 'error') box.append(node('p', `점검 결과를 불러오지 못했습니다: ${res.error?.message ?? '확인 불가'}`), node('p', RETRY_GUIDE));
+  else if (res?.status === 'idle') box.append(node('p', '아직 불러오지 않았습니다. 위쪽 도움정보 불러오기 버튼을 누르세요'));
+  else box.append(node('p', res?.status === 'loading' ? '점검 결과 불러오는 중' : '점검 결과 확인 불가 (unknown)'));
+  const result = node('p', '이 버튼은 도움 요청에 붙일 위 정보를 복사합니다.');
+  const button = node('button', '도움정보 복사');
+  button.type = 'button';
+  button.disabled = !ok;
+  button.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      result.textContent = '도움정보를 복사했습니다.';
+    } catch {
+      result.textContent = '복사하지 못했습니다. 위 글자를 직접 선택해 복사하세요.';
+    }
+  });
+  box.append(button, result);
+  return box;
 }
 
 export function createStudentView() {
@@ -170,7 +231,27 @@ export function createStudentView() {
       root.append(list);
       return root;
     },
-    renderStatus() { return '학생 구현 대기: 기기·세션·알림과 연결 점검 상태를 구분하세요.'; },
+    renderStatus({ devices, sessions, notifications, diagnostics, mode } = {}) {
+      const root = node('div');
+      const modeText = mode === 'connected' ? null : MODE_LABELS[mode] ?? MODE_LABELS.unknown;
+      if (modeText) root.append(node('p', modeText, 'tag'));
+      const alerts = node('section');
+      alerts.append(node('h3', '알림'));
+      if (!notifications?.length) alerts.append(node('p', '주의할 알림이 없습니다'));
+      else {
+        const list = node('ul');
+        for (const n of notifications) list.append(node('li', `[${n.resource}] ${n.code}: ${n.message}`));
+        alerts.append(list);
+      }
+      root.append(
+        resourceBox('등록 기기', devices, '등록된 기기가 없습니다', (d) => `${d.label ?? d.id}: ${labelOf(DEVICE_LABELS, d.status)}`),
+        resourceBox('현재 세션', sessions, '현재 연결이 없습니다', (x) => `${x.id}: ${labelOf(SESSION_LABELS, x.status)}`),
+        node('p', '세션은 지금 검증된 연결 하나만 표시합니다.'),
+        alerts,
+        diagnosticsBox(diagnostics),
+      );
+      return root;
+    },
     renderVulnerabilities() { return '학생 구현 대기: 정확한 설치 버전·OSV 출처·조회 시각·부분 결과·조회 실패를 구분하세요.'; },
     renderAiConnection() { return '학생 구현 대기: 모델 응답 점검과 실제 사건 설명을 구분하고 AI 오류·취소·수동 복구를 안내하세요.'; },
     renderExplanation() { return '학생 구현 대기: 선택한 사건의 근거·규칙·현재 상태와 AI 설명을 연결하세요. 제안은 자동 실행하지 않습니다.'; },
