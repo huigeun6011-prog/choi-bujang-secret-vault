@@ -6,6 +6,11 @@ const SESSION_LABELS = { active: '활성', expired: '만료', revoked: '철회�
 const MODE_LABELS = { demo: '예제 자료', disconnected: '연결 없음', unknown: '확인 불가' };
 
 // 한국어 뜻 옆에 서버가 준 원래 코드도 함께 보여 줍니다.
+// 14단계: 접속 판정. 네 값이 아니면 허용처럼 보이지 않게 unknown 으로 처리합니다.
+const DECISION_LABELS = {
+  allow: '허용', deny: '거부', challenge: '추가 확인 필요 (이 앱은 확인 절차를 대신하지 않습니다)', unknown: '확인 불가',
+};
+
 const labelOf = (table, value) => `${table[value] ?? '확인 불가'} (${value ?? '값 없음'})`;
 
 function node(tag, text, className) {
@@ -58,7 +63,26 @@ export function createStudentView() {
       );
       return root;
     },
-    renderDecision() { return '학생 구현 대기: 서버의 판정과 이유를 연결하세요.'; },
+    renderDecision({ status, mode, data, error, appId } = {}) {
+      const root = node('div');
+      const modeText = mode === 'connected' || status === 'idle' ? null : MODE_LABELS[mode] ?? MODE_LABELS.unknown;
+      if (modeText) root.append(node('p', modeText, 'tag'));
+      const line = (text) => root.append(node('p', text));
+      if (status === 'idle') line('앱을 골라 접속을 요청하세요');
+      else if (status === 'loading') line(`판정 확인 중 · 앱 ${appId ?? '확인 불가'}`);
+      else if (status === 'error') {
+        line(`요청 실패: ${error?.message ?? '확인 불가'}`);
+        line(`이것은 거부 판정이 아니며, 접속이 허용된 것도 아닙니다. 앱 ${appId ?? '확인 불가'}`);
+      } else if (status === 'ok') {
+        const code = Object.hasOwn(DECISION_LABELS, data?.decision) ? data.decision : 'unknown';
+        root.dataset.studentDecision = code;
+        line(`판정: ${DECISION_LABELS[code]} (${code})`);
+        line(`앱: ${data?.appId ?? appId ?? '확인 불가'}`);
+        line(`이유: ${data?.reason ?? '확인 불가'}`);
+        line(`확인 시각: ${data?.checkedAt ?? '확인 불가'}`);
+      } else line('확인 불가 (unknown)');
+      return root;
+    },
     renderEvents() { return '학생 구현 대기: 본인 접속·XDR 기록을 연결하세요.'; },
     renderStatus() { return '학생 구현 대기: 기기·세션·알림과 연결 점검 상태를 구분하세요.'; },
     renderVulnerabilities() { return '학생 구현 대기: 정확한 설치 버전·OSV 출처·조회 시각·부분 결과·조회 실패를 구분하세요.'; },
